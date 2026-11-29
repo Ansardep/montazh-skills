@@ -1,0 +1,274 @@
+<!doctype html><html><head><meta charset="utf-8"><title>loading</title>
+<style>
+@font-face { font-family: Mont; src: url(a/Montserrat-700.ttf); font-weight: 700; }
+body { margin: 0; background: #000; overflow: hidden; }
+canvas { display: block; }
+#sub { position: absolute; left: 34px; right: 34px; top: 76%; text-align: center; font: 700 40px/1.22 Mont, sans-serif; color: #fff;
+  -webkit-text-stroke: 7px #1b1030; paint-order: stroke fill; text-shadow: 0 4px 14px rgba(0,0,0,.45); }
+#sub.low { top: 82%; }
+#title { position: absolute; left: 30px; right: 30px; top: 7%; text-align: center; font: 700 50px/1.12 Mont, sans-serif; color: #ffe14d;
+  -webkit-text-stroke: 8px #1b1030; paint-order: stroke fill; text-shadow: 0 6px 18px rgba(0,0,0,.4); }
+.tag { position: absolute; transform: translate(-50%, -50%); font: 700 30px/1 Mont, sans-serif; color: #1b1030; background: #ffe14d; padding: 12px 20px 10px;
+  border-radius: 40px; box-shadow: 0 6px 18px rgba(0,0,0,.35); white-space: nowrap; border: 4px solid #1b1030; }
+.tag.blue { background: #7cd3ff; }
+.tag.pink { background: #ff9ec4; }
+.tag.big { font-size: 58px; padding: 18px 34px 14px; background: #ff4f6d; color: #fff; }
+.tag.green { background: #8ef0a8; font-size: 34px; }
+#flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+#vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(10,0,25,.38) 100%); }
+#cta { position: absolute; left: 40px; right: 40px; top: 64%; text-align: center; font: 700 38px/1.2 Mont, sans-serif; color: #fff;
+  background: linear-gradient(135deg, #ff4f8f, #7b5cff); border: 5px solid #fff; border-radius: 34px; padding: 24px 22px 22px; box-shadow: 0 12px 34px rgba(60,0,80,.45); opacity: 0; }
+#cta b { color: #ffe14d; }
+</style></head><body>
+<div id="vig"></div><div id="tags"></div><div id="title"></div><div id="cta">Осындай видео жасауды үйренгің келсе —<br><b>Direct-ке жаз!</b></div><div id="sub"></div><div id="flash"></div>
+<script src="node_modules/three/build/three.min.js"></script>
+<script>
+window.CAST = window.CAST || { mode: 'day', heroes: [] };
+const W = innerWidth || 720, H = innerHeight || 1280;
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+R.setSize(W, H); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+document.body.prepend(R.domElement);
+const S = new THREE.Scene(); S.background = new THREE.Color('#2b2a33');
+const cam = new THREE.PerspectiveCamera(36, W / H, 0.05, 200);
+function rnd(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647 } }
+function lowpoly(geo, amt, seed) {
+  const r = rnd(seed || 7), p = geo.attributes.position, map = {};
+  for (let i = 0; i < p.count; i++) {
+    const k = p.getX(i).toFixed(3) + ',' + p.getY(i).toFixed(3) + ',' + p.getZ(i).toFixed(3);
+    if (!map[k]) map[k] = [(r() - .5) * amt, (r() - .5) * amt, (r() - .5) * amt]; const o = map[k]; p.setXYZ(i, p.getX(i) + o[0], p.getY(i) + o[1], p.getZ(i) + o[2]);
+  }
+  geo.computeVertexNormals(); return geo;
+}
+const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, flatShading: true, roughness: .85, metalness: 0 }, o));
+let PARENT = S;
+function add(geo, mat, x, y, z, parent) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; (parent || PARENT).add(m); return m }
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }
+const HEROES = {};
+</script>
+<script src="heroes.js"></script>
+<script>
+const SETS = {};
+function makeSet(name) { const g = new THREE.Group(); S.add(g); SETS[name] = g; PARENT = g; return g }
+
+// ================= 1. КОМНАТА (день) =================
+const ROOM = makeSet('room');
+{
+  const floorTex = canvasTex(1024, 1024, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = ['#d9a877', '#e2b384', '#cf9d6c', '#dcac7b'][i % 4]; g.fillRect(0, i * h / 8, w, h / 8); g.fillStyle = '#a87a50'; g.fillRect(0, i * h / 8, w, 4); g.fillRect((i * 317) % w, i * h / 8, 4, h / 8) } });
+  floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(2, 2);
+  const floor = add(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ map: floorTex, roughness: .7 }), 0, 0, 0); floor.rotation.x = -Math.PI / 2; floor.castShadow = false;
+  const wallTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#9fd3c7'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.18)'; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 12, h) });
+  wallTex.wrapS = wallTex.wrapT = THREE.RepeatWrapping; wallTex.repeat.set(6, 3);
+  const wallM = new THREE.MeshStandardMaterial({ map: wallTex, roughness: .9 });
+  add(new THREE.BoxGeometry(30, 14, .3), wallM, 0, 7, -5); add(new THREE.BoxGeometry(.3, 14, 30), wallM, -7, 7, 0); add(new THREE.BoxGeometry(30, .3, .4), M('#ffffff'), 0, .15, -4.8);
+  const sky = canvasTex(512, 640, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5fb6ff'); gr.addColorStop(1, '#cfefff'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; for (const [cx, cy, s] of [[120, 130, 1], [380, 220, .8], [250, 90, .6]]) for (const [dx, dy, r] of [[0, 0, 40], [40, 8, 34], [-38, 10, 30], [10, -22, 30]]) { g.beginPath(); g.arc(cx + dx * s, cy + dy * s, r * s, 0, 7); g.fill() }
+    g.fillStyle = '#7cc96b'; g.beginPath(); g.ellipse(150, h + 40, 300, 170, 0, 0, 7); g.fill(); g.fillStyle = '#5fb35a'; g.beginPath(); g.ellipse(430, h + 60, 260, 160, 0, 0, 7); g.fill();
+  });
+  add(new THREE.PlaneGeometry(3.6, 4.4), new THREE.MeshBasicMaterial({ map: sky }), -1.6, 4.4, -4.83).castShadow = false;
+  const fr = M('#ffffff'); for (const [w, h, x, y] of [[3.8, .18, -1.6, 6.6], [3.8, .18, -1.6, 2.2], [.18, 4.6, -3.5, 4.4], [.18, 4.6, .3, 4.4], [.12, 4.4, -1.6, 4.4], [3.6, .12, -1.6, 4.6]]) add(new THREE.BoxGeometry(w, h, .2), fr, x, y, -4.75);
+  const curtM = M('#ff9f6b'); for (const cx of [-4.0, 0.8]) for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(.28, 6.8, .25), curtM, cx + i * .22, 3.6, -4.5 + (i % 2) * .12);
+  const sofM = M('#ffcf5a'); add(new THREE.BoxGeometry(5, .9, 1.6), sofM, 2.6, .75, -3.9); add(new THREE.BoxGeometry(5, 1.6, .5), sofM, 2.6, 1.6, -4.55);
+  add(new THREE.BoxGeometry(.5, 1.3, 1.6), sofM, .2, 1.0, -3.9); add(new THREE.BoxGeometry(.5, 1.3, 1.6), sofM, 5.0, 1.0, -3.9);
+  // журнальный столик спереди слева — на нём стоит Мұрынбай
+  add(new THREE.CylinderGeometry(1.0, 1.0, .12, 32), M('#ffffff', { flatShading: false }), -1.15, 1.0, 1.5); add(new THREE.CylinderGeometry(.09, .09, .95, 12), M('#c28a5a'), -1.15, .5, 1.5);
+  add(new THREE.CylinderGeometry(.5, .5, .05, 24), M('#c28a5a'), -1.15, .03, 1.5);
+  add(new THREE.CylinderGeometry(.18, .15, .35, 16), M('#ff6b6b', { flatShading: false }), -.5, 1.24, 1.15); // кружка
+  // коробка салфеток
+  add(new THREE.BoxGeometry(.5, .28, .3), M('#7cc6f0', { flatShading: false }), -1.75, 1.2, 1.2); add(new THREE.BoxGeometry(.18, .12, .1), M('#ffffff'), -1.75, 1.38, 1.2).rotation.z = .2;
+  [['#fff3d6', 2.6], ['#7cc6f0', 2.2], ['#fff3d6', 1.8], ['#ff9f6b', 1.4], ['#fff3d6', 1.0]].forEach(([c, r], i) => { add(new THREE.CylinderGeometry(r, r, .03, 40), M(c, { flatShading: false }), .6, .02 + i * .004, .8).castShadow = false });
+  add(new THREE.CylinderGeometry(.45, .35, .9, 8), M('#ffffff'), -5.6, .45, -3.6);
+  const leafM = M('#3f9d4a'), r0 = rnd(11); for (let i = 0; i < 9; i++) { const l = add(lowpoly(new THREE.ConeGeometry(.22, 1.8, 5), .04, i + 1), leafM, -5.6 + (r0() - .5) * .6, 1.6 + r0() * .6, -3.6 + (r0() - .5) * .6); l.rotation.set((r0() - .5) * 1.2, r0() * 3, (r0() - .5) * 1.2) }
+  // свет комнаты
+  ROOM.add(new THREE.HemisphereLight('#e8f2ff', '#a07850', .9));
+  const key = new THREE.DirectionalLight('#fff4e6', 2.0); key.position.set(4, 9, 8); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 }); key.shadow.radius = 5; key.shadow.bias = -.0005; ROOM.add(key);
+  const fill = new THREE.DirectionalLight('#bcd4ff', .7); fill.position.set(-6, 4, 3); ROOM.add(fill);
+  const rim = new THREE.DirectionalLight('#ffe0c0', 1.0); rim.position.set(2, 6, -6); ROOM.add(rim);
+  const face = new THREE.PointLight('#fff0e0', 6, 6, 1.6); face.position.set(-1.3, 2.6, 3.6); ROOM.add(face);
+}
+
+// ================= 2. ВНУТРИ НОСА + КАМЕРА С МОЗГОМ =================
+const NX = 100;
+const NOSE = makeSet('nose');
+const dust = [], cilia = [], nerves = [], fibers = [];
+{
+  const RAD = 2.4, LEN = 21;
+  // стенки туннеля с бугорками
+  const tg = new THREE.CylinderGeometry(RAD, RAD * 1.1, LEN, 64, 60, true), tp = tg.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < tp.count; i++) { v.fromBufferAttribute(tp, i); const a = Math.atan2(v.z, v.x); const k = 1 + .07 * Math.sin(a * 5 + v.y * 1.3) + .05 * Math.sin(a * 11 - v.y * 2.1) + .03 * Math.sin(v.y * 4.7); tp.setXYZ(i, v.x * k, v.y, v.z * k) }
+  tg.computeVertexNormals();
+  const wallTex = canvasTex(1024, 1024, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#d95c6e'); gr.addColorStop(.5, '#f08a8f'); gr.addColorStop(1, '#d95c6e'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    const r = rnd(3); for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(${150 + r() * 60},30,60,${.15 + r() * .25})`; g.lineWidth = 1 + r() * 3; g.beginPath(); let x = r() * w, y = r() * h; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (r() - .5) * 60; y += (r() - .5) * 60; g.lineTo(x, y) } g.stroke() } });
+  wallTex.wrapS = wallTex.wrapT = THREE.RepeatWrapping; wallTex.repeat.set(3, 4);
+  const tunnel = add(tg, new THREE.MeshStandardMaterial({ map: wallTex, side: THREE.BackSide, roughness: .35, metalness: .05, emissive: '#5a1020', emissiveIntensity: .35 }), NX, 0, -LEN / 2);
+  tunnel.rotation.x = Math.PI / 2; tunnel.castShadow = false;
+  // вход-ноздря: стенка цвета кожи с овальным отверстием
+  const sh = new THREE.Shape(); sh.moveTo(-12, -12); sh.lineTo(12, -12); sh.lineTo(12, 12); sh.lineTo(-12, 12); sh.lineTo(-12, -12);
+  const hole = new THREE.Path(); hole.absellipse(0, 0, RAD * .98, RAD * .98, 0, Math.PI * 2, true); sh.holes.push(hole);
+  const skinWall = add(new THREE.ShapeGeometry(sh, 64), new THREE.MeshStandardMaterial({ color: '#f4a78c', roughness: .5, emissive: '#5a2418', emissiveIntensity: .2 }), NX, 0, 0);
+  const rimT = add(new THREE.TorusGeometry(RAD * 1.02, .35, 20, 64), new THREE.MeshStandardMaterial({ color: '#e8937a', roughness: .5 }), NX, 0, .05); rimT.scale.z = .6;
+  // волоски у входа
+  const hairM = new THREE.MeshStandardMaterial({ color: '#4a2a20', roughness: .7 });
+  const rh = rnd(21); for (let i = 0; i < 40; i++) { const a = rh() * Math.PI * 2, rr = RAD * (.85 + rh() * .12); const hm = add(new THREE.CylinderGeometry(.012, .03, .5 + rh() * .5, 5), hairM, NX + Math.cos(a) * rr, Math.sin(a) * rr, -.4 - rh() * 1.6); hm.rotation.set(Math.PI / 2 - .6, 0, a + Math.PI / 2); hm.lookAt(NX, 0, hm.position.z - .5); hm.rotateX(Math.PI / 2) }
+  // реснички по стенкам
+  const ciM = new THREE.MeshStandardMaterial({ color: '#ffb3b8', roughness: .5, emissive: '#7a2030', emissiveIntensity: .3 });
+  const rc = rnd(5); for (let i = 0; i < 520; i++) {
+    const a = rc() * Math.PI * 2, zz = -1 - rc() * 18.5, rr = RAD * .98;
+    const c = add(new THREE.ConeGeometry(.025, .26, 4), ciM, NX + Math.cos(a) * rr, Math.sin(a) * rr, zz); c.castShadow = false; c.receiveShadow = false;
+    c.lookAt(NX, 0, zz); c.rotateX(Math.PI / 2); cilia.push({ c, ph: zz * 1.7 + a, base: c.quaternion.clone() });
+  }
+  // пыль и пыльца
+  const dustM = new THREE.MeshStandardMaterial({ color: '#9b9187', roughness: .9, flatShading: true });
+  const polM = new THREE.MeshStandardMaterial({ color: '#ffcf3a', roughness: .6, emissive: '#a06000', emissiveIntensity: .3 });
+  const rd = rnd(9);
+  for (let i = 0; i < 110; i++) {
+    const pol = i % 3 === 0, g = new THREE.Group(); NOSE.add(g);
+    const zz = 4 - rd() * 22, a = rd() * Math.PI * 2, rr = rd() * RAD * .8;
+    g.position.set(NX + Math.cos(a) * rr, Math.sin(a) * rr * .8, zz);
+    const s = pol ? .09 + rd() * .1 : .04 + rd() * .08;
+    if (pol) { add(new THREE.IcosahedronGeometry(s, 1), polM, 0, 0, 0, g); for (let k = 0; k < 10; k++) { const sp = add(new THREE.ConeGeometry(s * .25, s * .7, 4), polM, 0, 0, 0, g); const d = new THREE.Vector3(rd() - .5, rd() - .5, rd() - .5).normalize(); sp.position.copy(d.clone().multiplyScalar(s * 1.05)); sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d) } }
+    else add(lowpoly(new THREE.DodecahedronGeometry(s, 0), s * .5, i), dustM, 0, 0, 0, g);
+    g.traverse(o => { o.castShadow = false });
+    dust.push({ g, p: g.position.clone(), ph: rd() * 10, sp: .3 + rd() * .6 });
+  }
+  // нервные окончания на потолке в конце туннеля + волокна к мозгу
+  const nerveM = new THREE.MeshStandardMaterial({ color: '#ffe680', emissive: '#ffcc33', emissiveIntensity: .8, roughness: .4 });
+  const rn = rnd(13);
+  for (let k = 0; k < 4; k++) {
+    const z0 = -13.5 - k * 1.5, a0 = Math.PI / 2 + (k - 1.5) * .35;
+    const p0 = new THREE.Vector3(NX + Math.cos(a0) * 2.25, Math.sin(a0) * 2.25, z0);
+    // волокно: вдоль потолка до выхода, потом вверх к мозгу
+    const pts = [p0, new THREE.Vector3(NX - 1.6, 1.6, z0 - 1.2), new THREE.Vector3(NX - 2.15, .5 + k * .12, -19.8), new THREE.Vector3(NX - 2.1, .6 + k * .1, -23.0), new THREE.Vector3(NX - 1.5, 1.2 + k * .08, -25.6), new THREE.Vector3(NX - .55 + (k - 1.5) * .05, 2.0, -26.9)];
+    const curve = new THREE.CatmullRomCurve3(pts);
+    add(new THREE.TubeGeometry(curve, 80, .05, 8), nerveM, 0, 0, 0).castShadow = false;
+    fibers.push(curve);
+    // веточки-окончания
+    for (let b = 0; b < 6; b++) {
+      const d = new THREE.Vector3((rn() - .5) * 1.6, -rn() * .5, (rn() - .5) * 1.6);
+      const end = p0.clone().add(d); end.y = Math.min(end.y, 2.2);
+      const mid = p0.clone().lerp(end, .5).add(new THREE.Vector3(0, -.15, 0));
+      const c2 = new THREE.CatmullRomCurve3([p0, mid, end]);
+      add(new THREE.TubeGeometry(c2, 20, .035, 6), nerveM, 0, 0, 0).castShadow = false;
+      const bulb = add(new THREE.SphereGeometry(.08, 12, 10), nerveM, end.x, end.y, end.z); bulb.castShadow = false; nerves.push(bulb);
+    }
+  }
+  NOSE.userData.nerveM = nerveM;
+  // импульсы
+  const pulseM = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  NOSE.userData.pulses = fibers.map(c => { const g = new THREE.Group(); NOSE.add(g); for (let i = 0; i < 3; i++) { const s = add(new THREE.SphereGeometry(.09 - i * .015, 14, 10), new THREE.MeshBasicMaterial({ color: i ? '#ffe14d' : '#ffffff', transparent: true, opacity: 1 - i * .25 }), 0, 0, 0, g); s.castShadow = false } const L = new THREE.PointLight('#ffe680', 4, 4, 2); g.add(L); return { g, c } });
+  // камера-полость, где висит мозг
+  const chTex = canvasTex(1024, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2a1450'); gr.addColorStop(.6, '#4a1f6e'); gr.addColorStop(1, '#7a2a5e'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    const r = rnd(4); for (let i = 0; i < 220; i++) { g.fillStyle = `rgba(${200 + r() * 55},${150 + r() * 100},255,${.2 + r() * .6})`; g.beginPath(); g.arc(r() * w, r() * h, 1 + r() * 3, 0, 7); g.fill() }
+    for (let i = 0; i < 40; i++) { g.strokeStyle = 'rgba(180,140,255,.25)'; g.lineWidth = 2; g.beginPath(); let x = r() * w, y = r() * h; g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - .5) * 120; y += (r() - .5) * 80; g.lineTo(x, y) } g.stroke() } });
+  const ch = add(new THREE.SphereGeometry(16, 48, 32), new THREE.MeshBasicMaterial({ map: chTex, side: THREE.BackSide }), NX, 3, -30); ch.castShadow = false; ch.receiveShadow = false;
+  const plat = add(new THREE.CylinderGeometry(.75, .6, .14, 40), new THREE.MeshStandardMaterial({ color: '#8f7bff', emissive: '#6a4cff', emissiveIntensity: .6, roughness: .3 }), NX + .95, 1.13, -23.4);
+  add(new THREE.TorusGeometry(.75, .04, 8, 48), new THREE.MeshBasicMaterial({ color: '#ffe14d' }), NX + .95, 1.2, -23.4).rotation.x = Math.PI / 2;
+  // свет
+  NOSE.add(new THREE.HemisphereLight('#ffd0d8', '#601020', .9));
+  const nf = new THREE.DirectionalLight('#fff0f0', .8); nf.position.set(1, 3, 6); NOSE.add(nf);
+  for (const zz of [-2, -7, -12, -17]) { const L = new THREE.PointLight('#ffb0a0', 9, 9, 1.6); L.position.set(NX + .5, 1.2, zz); NOSE.add(L) }
+  const bl = new THREE.PointLight('#d0b0ff', 22, 14, 1.5); bl.position.set(NX, 7, -22); NOSE.add(bl);
+  const bl2 = new THREE.PointLight('#ffffff', 10, 10, 1.6); bl2.position.set(NX + 2, 5, -23); NOSE.add(bl2);
+}
+
+// ================= 3. СТУДИЯ (финал) =================
+const SX = -100;
+const STUDIO = makeSet('studio');
+const confetti = [];
+{
+  const bgTex = canvasTex(1024, 1024, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h * .42, 40, w / 2, h * .5, w * .75); gr.addColorStop(0, '#fff6c8'); gr.addColorStop(.35, '#7fe0d4'); gr.addColorStop(1, '#3f7fe0'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,255,255,.18)'; for (let i = 0; i < 14; i++) { g.save(); g.translate(w / 2, h * .42); g.rotate(i / 14 * Math.PI * 2); g.beginPath(); g.moveTo(0, 0); g.lineTo(-60, -900); g.lineTo(60, -900); g.fill(); g.restore() } });
+  const bg = add(new THREE.CylinderGeometry(14, 14, 24, 64, 1, true, -Math.PI * .75, Math.PI * 1.5), new THREE.MeshBasicMaterial({ map: bgTex, side: THREE.BackSide }), SX, 6, 0);
+  bg.rotation.y = Math.PI; bg.castShadow = false;
+  const fl = add(new THREE.CircleGeometry(14, 64), M('#5aa0f0', { flatShading: false, roughness: .6 }), SX, 0, 0); fl.rotation.x = -Math.PI / 2; fl.castShadow = false;
+  add(new THREE.CylinderGeometry(1.5, 1.6, .6, 48), M('#ffffff', { flatShading: false, roughness: .4 }), SX, .3, 0);
+  add(new THREE.TorusGeometry(1.55, .06, 10, 64), new THREE.MeshStandardMaterial({ color: '#ff4f8f', emissive: '#ff4f8f', emissiveIntensity: .8 }), SX, .55, 0).rotation.x = Math.PI / 2;
+  const rc = rnd(31), cols = ['#ff4f8f', '#ffe14d', '#7b5cff', '#ffffff', '#4fd1ff'];
+  for (let i = 0; i < 90; i++) { const c = add(new THREE.BoxGeometry(.12, .07, .01), new THREE.MeshStandardMaterial({ color: cols[i % 5], side: THREE.DoubleSide, roughness: .5 }), SX + (rc() - .5) * 9, rc() * 7, -2 - rc() * 5); c.castShadow = false; confetti.push({ c, ph: rc() * 10, y0: c.position.y }) }
+  // пыльца-шарики для связи с темой
+  for (let i = 0; i < 12; i++) { const s = add(new THREE.SphereGeometry(.12 + rc() * .15, 16, 12), new THREE.MeshStandardMaterial({ color: '#ffd84d', roughness: .4, emissive: '#a07000', emissiveIntensity: .3 }), SX + (rc() < .5 ? -1 : 1) * (2 + rc() * 2.5), 1 + rc() * 4.5, -1 - rc() * 3); confetti.push({ c: s, ph: rc() * 10, y0: s.position.y, ball: true }) }
+  STUDIO.add(new THREE.HemisphereLight('#ffffff', '#5080c0', 1.0));
+  const k = new THREE.DirectionalLight('#fff4e6', 2.0); k.position.set(SX + 4, 9, 8); k.target.position.set(SX, 1, 0); STUDIO.add(k.target); k.castShadow = true; k.shadow.mapSize.set(2048, 2048);
+  Object.assign(k.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 }); k.shadow.radius = 5; k.shadow.bias = -.0005; STUDIO.add(k);
+  const rim = new THREE.DirectionalLight('#ffd0f0', 1.4); rim.position.set(SX - 3, 6, -6); STUDIO.add(rim);
+  const face = new THREE.PointLight('#fff0e0', 8, 7, 1.6); face.position.set(SX - .6, 3.2, 3.8); STUDIO.add(face);
+}
+PARENT = S;
+
+// ================= ГЕРОИ =================
+const cast = {};
+CAST.heroes.forEach(h => { cast[h.id] = Object.assign(HEROES[h.type](h.place || {}), { id: h.id, sets: h.sets || null }) });
+// где стоит Мұрынбай в каждой локации
+const PLACES = Object.assign({
+  room: { p: [-1.15, 1.06, 1.5], turn: .2, size: .5 },
+  nose: { p: [NX, -2.25, -11.5], turn: 0, size: .55 },
+  brain: { p: [NX + .95, 1.2, -23.4], turn: -.45, size: .55 },
+  studio: { p: [SX, .6, 0], turn: 0, size: 1 },
+}, CAST.places || {});
+
+// ================= КАМЕРЫ =================
+// p/l — откуда/куда; p2/l2 — куда приехать к концу реплики; fov/fov2
+const SHOTS = Object.assign({
+  room_wide: { p: [-.2, 3.4, 10.8], l: [-.1, 2.75, .6], fov: 41, p2: [-.2, 3.3, 9.8] },
+  mb_room: { p: [-.62, 2.2, 4.9], l: [-1.08, 2.02, 1.5], fov: 34, p2: [-.72, 2.15, 4.2] },
+  human_close: { p: [.0, 3.9, 6.6], l: [.75, 3.9, 0], fov: 36, p2: [.1, 3.9, 5.6] },
+  nose_fly: { p: [NX, .1, 7.5], l: [NX, -.3, 0], fov: 50, p2: [NX + .2, -.9, -7.2], l2: [NX, -1.1, -11.5], ease: 'in' },
+  nerve: { p: [NX - .6, -.6, -11.2], l: [NX, 1.9, -16.2], fov: 52, p2: [NX - .5, .5, -20.0], l2: [NX - .6, 3.9, -26.5] },
+  inside_wide: { p: [NX - .5, .6, -18.4], l: [NX + .2, 3.0, -25], fov: 58, p2: [NX - .45, .65, -19.2] },
+  st_close: { p: [SX + .5, 2.85, 5.6], l: [SX, 2.55, 0], fov: 30, p2: [SX + .3, 2.8, 4.6] },
+  st_cta: { p: [SX, 2.7, 7.4], l: [SX, 1.45, 0], fov: 36, p2: [SX, 3.0, 6.5] },
+}, CAST.shots || {});
+
+const _v = new THREE.Vector3();
+const lerp3 = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+const sm = u => u * u * (3 - 2 * u);
+
+window.renderFrame = function (f) {
+  const t = f.t, st = f.st, set = f.set || 'room';
+  for (const k in SETS) SETS[k].visible = (k === set) || (k === 'nose' && set === 'brain');
+  // герои: видимость и место
+  for (const id in cast) {
+    const h = cast[id];
+    const vis = h.sets ? h.sets.includes(set) : true; h.root.visible = vis;
+    if (id === 'mb' && PLACES[set]) { const P = PLACES[set]; h.root.position.set(...P.p); h.root.rotation.y = P.turn; h.root.scale.setScalar(P.size) }
+    if (vis) h.update(t, f, { id, m: (f.m || {})[id] || 0, mood: (f.mood || {})[id] || 'idle', ls: (f.ls || {})[id], at: (f.at || {})[id] });
+  }
+  // камера
+  const sh = SHOTS[f.shot] || SHOTS.room_wide, dur = f.sd || 3;
+  let u = Math.max(0, Math.min(1, st / dur)); u = sh.ease === 'in' ? u * u * (3 - 2 * u) * (.4 + .6 * u) / (1) : sm(u);
+  if (sh.ease === 'in') u = Math.min(1, u * 1.0);
+  const p = sh.p2 ? lerp3(sh.p, sh.p2, u) : sh.p, l = sh.l2 ? lerp3(sh.l, sh.l2, u) : sh.l;
+  cam.fov = sh.fov2 ? sh.fov + (sh.fov2 - sh.fov) * u : sh.fov; cam.updateProjectionMatrix();
+  let shake = 0; if (f.shake) shake = f.shake;
+  cam.position.set(p[0] + Math.sin(t * .6) * .03 + (Math.random() - .5) * shake, p[1] + Math.sin(t * .8) * .02 + (Math.random() - .5) * shake, p[2]);
+  cam.lookAt(l[0], l[1], l[2]);
+  // анимация окружения
+  if (set === 'nose' || set === 'brain') {
+    dust.forEach(d => { d.g.visible = d.p.distanceTo(cam.position) > 1.6; d.g.position.set(d.p.x + Math.sin(t * d.sp + d.ph) * .25, d.p.y + Math.cos(t * d.sp * .8 + d.ph) * .2, d.p.z + Math.sin(t * .3 + d.ph) * .3); d.g.rotation.set(t * d.sp, t * d.sp * .7, 0) });
+    cilia.forEach(c => { c.c.quaternion.copy(c.base); c.c.rotateX(Math.sin(t * 6 + c.ph) * .35) });
+    const sig = f.signal;
+    NOSE.userData.nerveM.emissiveIntensity = .7 + (sig >= 0 && sig < 1.2 ? .9 * Math.abs(Math.sin(t * 10)) : 0);
+    nerves.forEach((n, i) => n.scale.setScalar(1 + (sig >= 0 ? .5 * Math.abs(Math.sin(t * 8 + i)) : 0)));
+    NOSE.userData.pulses.forEach((P, i) => {
+      const uu = sig - i * .08; P.g.visible = sig >= 0 && uu >= 0 && uu <= 1;
+      if (P.g.visible) { const q = f.sigDir < 0 ? 1 - uu : uu; P.c.getPointAt(Math.max(0, Math.min(1, q)), _v); P.g.position.copy(_v);
+        P.g.children.forEach(o => { if (o.material) o.material.color.set(f.sigDir < 0 ? (o.geometry.parameters.radius > .085 ? '#ffffff' : '#ff5a7a') : (o.geometry.parameters.radius > .085 ? '#ffffff' : '#ffe14d')) }) }
+    });
+  }
+  if (set === 'studio') confetti.forEach(c => { if (c.ball) c.c.position.y = c.y0 + Math.sin(t * 1.2 + c.ph) * .25; else { c.c.position.y = ((c.y0 - t * .5 + 70) % 7); c.c.rotation.set(t * 2 + c.ph, t * 1.3 + c.ph, 0) } });
+  // текст
+  const sub = document.getElementById('sub'); sub.innerHTML = f.sub || ''; sub.className = f.cta >= 0 ? 'low' : '';
+  const ti = document.getElementById('title'); ti.innerHTML = f.title || '';
+  const tg = document.getElementById('tags'); tg.innerHTML = (f.tags || []).map(g => {
+    const pin = Math.min(1, g.p / .25), out = Math.min(1, g.q / .2), s = (pin < 1 ? (1.25 - .25 * pin) * pin : 1) * out;
+    return `<div class="tag ${g.cls}" style="left:${g.x}%;top:${g.y}%;transform:translate(-50%,-50%) scale(${s.toFixed(3)}) rotate(${g.cls.includes('big') ? -4 : 0}deg)">${g.txt}</div>` }).join('');
+  const cta = document.getElementById('cta');
+  if (f.cta >= 0) { const pin = Math.min(1, f.cta / .35); const s = pin < 1 ? .6 + .5 * pin - .1 * pin * pin : 1 + Math.sin(f.cta * 3) * .02; cta.style.opacity = Math.min(1, pin * 1.5); cta.style.transform = `scale(${s.toFixed(3)})` } else cta.style.opacity = 0;
+  document.getElementById('flash').style.opacity = (f.flash || 0) * .85;
+  R.render(S, cam);
+};
+window.renderFrame({ t: .4, st: 0, shot: 'room_wide', set: 'room' });
+document.fonts.ready.then(() => { document.title = 'ready' });
+</script></body></html>
