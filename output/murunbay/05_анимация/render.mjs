@@ -48,7 +48,7 @@ for (const id of ids) {
 const subs = [];
 for (const e of lines) {
   const chunks = e.subs || (e.text ? [[0, e.b - e.a, e.text]] : []);
-  for (const [s, z, txt] of chunks) subs.push({ s: e.t0 + s, e: e.t0 + z, txt, who: e.who });
+  for (const [s, z, txt, ws, key] of chunks) subs.push({ s: e.t0 + s, e: e.t0 + z, txt, who: e.who, key: key ?? -1, ws: (ws || []).map(([a, w]) => [e.t0 + a, w]) });
 }
 const frames = [];
 const tags = [];
@@ -81,7 +81,7 @@ for (let i = 0; i < N; i++) {
   frames.push({ t: +tt.toFixed(4), shot: cur ? cur.shot : 'wide', set: curSet ? curSet.set : 'room', st: +(tt - (cur ? cur.t0 - 0.3 : 0)).toFixed(3),
     sd: cur ? +(cur.t1 - cur.t0 + 0.6).toFixed(3) : 3, m, mood, ls, at, flash: +flash.toFixed(3), signal: +signal.toFixed(3), sigDir, cta, title,
     tags: tags.filter(g => tt >= g.s && tt < g.e).map(g => ({ txt: g.txt, x: g.x, y: g.y, cls: g.cls, p: +(tt - g.s).toFixed(3), q: +(g.e - tt).toFixed(3) })),
-    sub: sb ? sb.txt : '', name: sb && SC.show_names ? names[sb.who] : '' });
+    sub: sb ? sb.txt : '', sw: sb && sb.ws.length ? sb.ws.map(([a, w], i) => [w, +(tt - a).toFixed(3), i === sb.key ? 1 : 0]) : null, sp: sb ? +(tt - sb.s).toFixed(3) : 0, name: sb && SC.show_names ? names[sb.who] : '' });
 }
 
 if (mode === 'plan') {
