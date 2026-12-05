@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: Inter; src: url(a/Inter.ttf); font-weight: 100 900; }
+* { margin:0; padding:0; box-sizing:border-box; }
+html,body { width:1080px; height:1920px; overflow:hidden; font-family: Inter; }
+body.bg { background: radial-gradient(ellipse at 50% 30%, #f7f8fa 0%, #eceef2 60%, #e1e4ea 100%); }
+body.fg { background: transparent; }
+.bg::before { content:''; position:absolute; inset:0; background-image: radial-gradient(circle, rgba(40,50,70,.16) 1.6px, transparent 2.2px); background-size: 56px 56px; }
+.leak { position:absolute; border-radius:50%; filter: blur(60px); }
+.abs { position:absolute; }
+.h { position:absolute; left:540px; translate:-50% 0; white-space:nowrap; font-weight:800; font-size:112px; letter-spacing:-7px; line-height:1; color:#151515; text-transform:uppercase; }
+.h.hl { color:#fff; background: linear-gradient(180deg,#5fa3ff,#2f80ff); padding: 0 22px 6px; }
+.dot { color:#2f80ff; }
+.ticket { position:absolute; left:205px; top:600px; width:670px; height:140px; border-radius:26px; display:flex;
+  background: linear-gradient(90deg,#7fb6ff 0%,#4a92ff 45%,#2f7bff 100%); box-shadow: 0 20px 50px rgba(47,128,255,.3);
+  -webkit-mask: radial-gradient(circle 17px at 230px 0, transparent 16px, #000 17px) top/100% 51% no-repeat, radial-gradient(circle 17px at 230px 100%, transparent 16px, #000 17px) bottom/100% 51% no-repeat; }
+.ticket .l { width:230px; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#fff; border-right: 4px dashed rgba(255,255,255,.8); }
+.ticket .l b { font-size:60px; font-weight:800; letter-spacing:-2px; line-height:1; }
+.ticket .l span { font-size:30px; font-weight:500; letter-spacing:-1px; }
+.ticket .r { flex:1; display:flex; align-items:center; justify-content:center; color:#fff; font-size:76px; font-weight:800; letter-spacing:-4px; }
+.card { position:absolute; border-radius:44px; background:#ddd; box-shadow: 0 40px 80px rgba(30,40,70,.28); }
+.lbl { position:absolute; background:#141414; color:#fff; font-size:30px; font-weight:700; letter-spacing:-.5px; padding:10px 26px 12px; border-radius:18px; white-space:nowrap; }
+</style></head>
+<body>
+<script>
+const L = location.hash.slice(1) || 'bg';
+document.body.className = L;
+const H = `
+<div class="leak" style="left:-200px;top:1300px;width:700px;height:500px;background:rgba(255,255,255,.9)"></div>
+<div class="leak" style="left:700px;top:-100px;width:600px;height:500px;background:rgba(255,255,255,.8)"></div>
+<div class="h" style="top:290px">видеоң</div>
+<div class="h hl" style="top:404px">неге</div>
+<div class="h" style="top:530px">атпайды<span class="dot">?</span></div>
+<div class="ticket" style="top:672px"><div class="l"><b>5 жыл</b><span>тәжірибе</span></div><div class="r">интенсив</div></div>
+<div class="card" style="left:44px;top:900px;width:380px;height:676px;rotate:-7deg"></div>
+<div class="card" style="left:470px;top:860px;width:540px;height:960px"></div>`;
+const F = `
+<div class="lbl" style="left:110px;top:960px;rotate:-7deg">Монтажсыз</div>
+<div class="lbl" style="left:740px;top:884px;translate:-50% 0">Монтаждан кейін</div>`;
+document.write(L === 'bg' ? H : F);
+</script>
+</body></html>
