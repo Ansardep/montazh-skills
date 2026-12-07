@@ -83,6 +83,49 @@ function randCode() {
   return [...b].map((x) => a[x % a.length]).join('');
 }
 
+async function certSig(env, id) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('cert:' + id + ':' + env.BOT_TOKEN));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
+}
+
+function daysLeft(u) {
+  if (!u.until) return null;
+  return Math.ceil((u.until - Date.now()) / DAY);
+}
+
+// Мерзімі біткен шәкіртті жабу
+async function expireIfNeeded(env, u) {
+  if (!u || !u.active || !u.until || u.until > Date.now()) return false;
+  u.active = false;
+  await kvPut(env, 'u:' + u.id, u);
+  const cfg = await getCfg(env);
+  if (cfg.group) {
+    await tg(env, 'banChatMember', { chat_id: cfg.group, user_id: u.id });
+    await tg(env, 'unbanChatMember', { chat_id: cfg.group, user_id: u.id, only_if_banned: true });
+  }
+  await send(env, u.id, '⌛️ Курсқа доступ мерзімі бітті. Ұзарту үшін төмендегі батырманы бас:', {
+    reply_markup: { inline_keyboard: [[{ text: '🙋 Доступты ұзартуды сұрау', callback_data: 'REQ' }]] },
+  });
+  if (cfg.owner) await send(env, cfg.owner, `⌛️ ${who(u)} — доступ мерзімі бітті, боттан және топтан шығарылды.
+Ұзарту: «👥 Шәкірттер» → ➕30.`);
+  return true;
+}
+
+async function sendCert(env, u) {
+  const cfg = await getCfg(env);
+  if (!cfg.origin) return;
+  u.cert = u.cert || Date.now();
+  await kvPut(env, 'u:' + u.id, u);
+  const link = `${cfg.origin}/cert/${u.id}-${await certSig(env, u.id)}`;
+  await send(env, u.id, `🎓 <b>Құттықтаймыз, ${esc(u.name)}!</b>
+
+Сен ӘРЕКЕТ | Мобилография курсын толық аяқтадың. Міне сенің сертификатың 👇
+(Ашып, скриншот жасап сақтап ал немесе сторисқа сал 🔥)`, {
+    reply_markup: { inline_keyboard: [[{ text: '🎓 Сертификатты ашу', url: link }]] },
+  });
+  if (cfg.owner) await send(env, cfg.owner, `🎓 ${who(u)} курсты толық бітірді, сертификат жіберілді.`);
+}
+
 function mediaOf(msg) {
   if (msg.video) return { type: 'video', f: msg.video.file_id };
   if (msg.document) return { type: 'document', f: msg.document.file_id };
@@ -146,9 +189,11 @@ async function activateStudent(env, from) {
   u.active = true;
   u.last = Date.now();
   u.rem = 0;
+  const cfg = await getCfg(env);
+  u.until = cfg.days ? Date.now() + cfg.days * DAY : null;
+  u.warned = false;
   await kvPut(env, key, u);
 
-  const cfg = await getCfg(env);
   await send(
     env,
     from.id,
@@ -157,7 +202,8 @@ async function activateStudent(env, from) {
       `1. «📚 Сабақтар» батырмасынан сабақты аш.\n` +
       `2. Тапсырманы орында да, жұмысыңды осы ботқа жібер.\n` +
       `3. Жібергеннен кейін келесі сабақ бірден ашылады ✅\n\n` +
-      `Жұмысың топтағы «Чат» бөліміне түседі — сол жерде талқылаймыз.`,
+      `Жұмысың топтағы «Чат» бөліміне түседі — сол жерде талқылаймыз.` +
+      (u.until ? `\n\n⏳ Доступ мерзімі: ${cfg.days} күн.` : ''),
     { reply_markup: STUDENT_KB }
   );
 
@@ -199,7 +245,8 @@ async function showProgress(env, u) {
   let next;
   if (u.done >= total) next = 'Барлық сабақ өтілді 🎉 Жаңа сабақ шыққанда хабар береміз.';
   else next = `Келесі қадам: <b>${u.done + 1}-сабақ</b> — ${esc(lessons[u.done].t)}\nКөріп, тапсырмасын жібер.`;
-  return send(env, u.id, `📊 <b>Прогресс</b>\n\n${bar(u.done, total)}  ${Math.min(u.done, total)}/${total}\n\n${next}`);
+  const dl = daysLeft(u);
+  return send(env, u.id, `📊 <b>Прогресс</b>\n\n${bar(u.done, total)}  ${Math.min(u.done, total)}/${total}\n\n${next}` + (dl !== null ? `\n\n⏳ Доступқа ${dl} күн қалды.` : ''));
 }
 
 async function showMaterials(env, chat_id, isAdmin) {
@@ -233,6 +280,7 @@ async function submitTask(env, u, msg) {
   if (cfg.group) {
     const head = await send(env, cfg.group, `📥 ${who(u)}\n<b>${no}-сабақ</b> тапсырмасы — ${esc(lessons[no - 1].t)}`, {
       message_thread_id: cfg.thread || undefined,
+      reply_markup: { inline_keyboard: [[{ text: '💬 Жеке пікір жазу', callback_data: `FB:${u.id}:${no}` }]] },
     });
     await tg(env, 'copyMessage', {
       chat_id: cfg.group,
@@ -256,6 +304,10 @@ async function submitTask(env, u, msg) {
     return send(env, u.id, `✅ ${no}-сабақтың тапсырмасы қабылданды және чатқа жіберілді!\n\n🔓 <b>${no + 1}-сабақ ашылды:</b> ${esc(lessons[no].t)}`, {
       reply_markup: { inline_keyboard: [[{ text: `▶️ ${no + 1}-сабақты ашу`, callback_data: `L:${no + 1}` }]] },
     });
+  }
+  if (cfg.finished) {
+    await send(env, u.id, `✅ ${no}-сабақтың тапсырмасы қабылданды!`);
+    return sendCert(env, u);
   }
   return send(env, u.id, `✅ ${no}-сабақтың тапсырмасы қабылданды!\n\n🎉 Қазір шыққан сабақтардың бәрін өттің. Жаңа сабақ шыққанда бот өзі хабар береді.`);
 }
@@ -285,6 +337,7 @@ async function studentMessage(env, msg) {
     }
   }
 
+  if (u && (await expireIfNeeded(env, u))) return;
   if (!u || !u.active) {
     return send(env, from.id, '🔒 Бұл — <b>ӘРЕКЕТ | Мобилография</b> курсының жабық боты.\n\nКіру үшін доступ сұра:', {
       reply_markup: { inline_keyboard: [[{ text: '🙋 Доступ сұрау', callback_data: 'REQ' }]] },
@@ -318,11 +371,50 @@ const ADMIN_HELP =
   `<b>Жаңа сабақ</b> — видеоны «ӘРЕКЕТ қойма» каналына салыңыз (бот сол жерде админ болса, өзі қосады) немесе видеоны осы ботқа жіберіңіз/пересылка жасаңыз. Видеоның жазуының бірінші жолы — сабақтың аты.\n\n` +
   `<b>Тапсырмалар қайда түседі</b> — топтың «Чат» темасында <code>/setchat</code> деп жазыңыз (бот топта админ болуы керек).\n\n` +
   `<b>Материалдар</b> — <code>/materials https://t.me/+...</code>\n\n` +
-  `<b>Шәкіртті өшіру</b> — «👥 Шәкірттер» → ❌.`;
+  `<b>Шәкіртті өшіру / мерзімін ұзарту</b> — «👥 Шәкірттер» → ❌ немесе ➕30.\n\n` +
+  `<b>Тапсырмаға пікір</b> — чаттағы тапсырманың астындағы «💬 Жеке пікір жазу» басыңыз, сосын ботқа мәтін/голос/видео жіберіңіз — шәкіртке жеке барады.\n\n` +
+  `<b>Доступ мерзімі</b> — <code>/srok 30</code> (жаңа шәкірттерге 30 күн). Шектеусіз: <code>/srok 0</code>\n\n` +
+  `<b>Сертификат</b> — курстың барлық сабағы шығып болғанда <code>/finish</code> жазыңыз. Бәрін бітіргендерге сертификат барады. Қайта ашу: <code>/unfinish</code>`;
 
 async function adminMessage(env, msg, cfg) {
   const text = (msg.text || '').trim();
   const me = msg.from.id;
+
+  // Пікір жазу режимі
+  if (cfg.fb) {
+    if (text === '/cancel') {
+      delete cfg.fb;
+      await kvPut(env, 'cfg', cfg);
+      return send(env, me, 'Пікір жазу тоқтатылды.', { reply_markup: ADMIN_KB });
+    }
+    const isMenu = ADMIN_KB.keyboard.flat().some((b) => b.text === text) || text.startsWith('/');
+    if (!isMenu) {
+      const { to, no } = cfg.fb;
+      delete cfg.fb;
+      await kvPut(env, 'cfg', cfg);
+      await send(env, to, `💬 <b>Ментордан пікір</b> (${no}-сабақ тапсырмасы):`);
+      const r = await tg(env, 'copyMessage', { chat_id: to, from_chat_id: me, message_id: msg.message_id });
+      return send(env, me, r.ok ? '✅ Пікір шәкіртке жіберілді.' : '⚠️ Жіберу мүмкін болмады (шәкірт ботты бұғаттаған болуы мүмкін).');
+    }
+  }
+
+  if (text.startsWith('/srok')) {
+    const n = parseInt(text.split(/\s+/)[1], 10);
+    if (isNaN(n) || n < 0) return send(env, me, 'Былай жазыңыз: <code>/srok 30</code> (күн саны) немесе <code>/srok 0</code> (шектеусіз)');
+    cfg.days = n;
+    await kvPut(env, 'cfg', cfg);
+    return send(env, me, n ? `✅ Енді жаңа шәкірттерге доступ <b>${n} күнге</b> беріледі.` : '✅ Доступ мерзімі — шектеусіз.');
+  }
+
+  if (text === '/finish' || text === '/unfinish') {
+    cfg.finished = text === '/finish';
+    await kvPut(env, 'cfg', cfg);
+    if (!cfg.finished) return send(env, me, '✅ Курс қайта «жалғасып жатыр» күйінде. Сертификат әзірге берілмейді.');
+    const lessons = await getLessons(env);
+    const users = (await listUsers(env)).filter((u) => u.active && u.done >= lessons.length && lessons.length);
+    for (const u of users) await sendCert(env, u);
+    return send(env, me, `🎓 Курс аяқталды деп белгіленді. Сертификат жіберілгені: ${users.length}.`);
+  }
 
   const media = mediaOf(msg);
   if (media) {
@@ -358,13 +450,19 @@ async function adminMessage(env, msg, cfg) {
     const lessons = await getLessons(env);
     const users = (await listUsers(env)).filter((u) => u.active).sort((a, b) => b.done - a.done);
     if (!users.length) return send(env, me, '👥 Әзірге шәкірт жоқ. «➕ Жаңа шәкірт» басыңыз.');
-    const lines = users.map((u, i) => `${i + 1}. ${who(u)} — ${Math.min(u.done, lessons.length)}/${lessons.length}, соңғы әрекет: ${ago(u.last)}`);
+    const lines = users.map((u, i) => {
+      const dl = daysLeft(u);
+      return `${i + 1}. ${who(u)} — ${Math.min(u.done, lessons.length)}/${lessons.length}, соңғы әрекет: ${ago(u.last)}` + (dl !== null ? `, ⏳ ${dl} күн` : '');
+    });
     const stuck = users.filter((u) => u.done < lessons.length && Date.now() - (u.last || 0) > 2 * DAY).length;
-    const rows = users.map((u) => [{ text: `❌ ${u.name}`.slice(0, 40), callback_data: `RM:${u.id}` }]);
+    const rows = users.map((u) => [
+      { text: `❌ ${u.name}`.slice(0, 30), callback_data: `RM:${u.id}` },
+      { text: '➕30 күн', callback_data: `EX:${u.id}` },
+    ]);
     return send(
       env,
       me,
-      `👥 <b>Шәкірттер: ${users.length}</b>\n` + (stuck ? `⏳ 2 күннен көп тоқтап тұрғаны: ${stuck}\n` : '') + `\n` + lines.join('\n') + `\n\nӨшіру үшін төмендегі ❌ басыңыз:`,
+      `👥 <b>Шәкірттер: ${users.length}</b>\n` + (stuck ? `⏳ 2 күннен көп тоқтап тұрғаны: ${stuck}\n` : '') + `\n` + lines.join('\n') + `\n\n❌ — курстан шығару,  ➕30 — доступты 30 күнге ұзарту`,
       { reply_markup: { inline_keyboard: rows } }
     );
   }
@@ -397,6 +495,7 @@ async function onCallback(env, cq) {
     if (!lesson) return answer('Сабақ табылмады');
     if (!isAdmin) {
       const u = await kvGet(env, 'u:' + from.id);
+      if (u && (await expireIfNeeded(env, u))) return answer('⌛️ Доступ мерзімі бітті', true);
       if (!u || !u.active) return answer('🔒 Доступ жоқ', true);
       if (no > u.done + 1) return answer(`🔒 Алдымен ${u.done + 1}-сабақтың тапсырмасын жібер`, true);
       await answer();
@@ -445,6 +544,33 @@ async function onCallback(env, cq) {
       text: `${ok ? '✅ Қабылданды' : '❌ Бас тартылды'}: ${fullName(p)}`,
     });
     return answer();
+  }
+
+  if (data.startsWith('FB:')) {
+    const [, id, no] = data.split(':');
+    const u = await kvGet(env, 'u:' + id);
+    if (!u) return answer('Шәкірт табылмады');
+    cfg.fb = { to: +id, no: +no };
+    await kvPut(env, 'cfg', cfg);
+    await send(env, from.id, `✍️ ${who(u)} — ${no}-сабақ бойынша пікіріңізді осы жерге жіберіңіз (мәтін, голос немесе видео).\nБас тарту: /cancel`);
+    return answer('Ботқа өтіп, пікір жазыңыз ✍️', true);
+  }
+
+  if (data.startsWith('EX:')) {
+    const id = data.slice(3);
+    const u = await kvGet(env, 'u:' + id);
+    if (!u) return answer('Табылмады');
+    const wasActive = u.active;
+    u.until = Math.max(u.until || Date.now(), Date.now()) + 30 * DAY;
+    u.active = true;
+    u.warned = false;
+    await kvPut(env, 'u:' + id, u);
+    await send(env, u.id, `✅ Доступ ұзартылды! Енді ${daysLeft(u)} күн бар.`, { reply_markup: STUDENT_KB });
+    if (!wasActive && cfg.group) {
+      const r = await tg(env, 'createChatInviteLink', { chat_id: cfg.group, member_limit: 1, name: u.name.slice(0, 32) });
+      if (r.ok) await send(env, u.id, '👥 Топқа қайта кіру:', { reply_markup: { inline_keyboard: [[{ text: 'Топқа кіру', url: r.result.invite_link }]] } });
+    }
+    return answer(`✅ ${u.name}: ${daysLeft(u)} күн`, true);
   }
 
   if (data.startsWith('DL:')) {
@@ -556,6 +682,13 @@ async function reminders(env) {
   const lessons = await getLessons(env);
   const users = await listUsers(env);
   for (const u of users) {
+    if (await expireIfNeeded(env, u)) continue;
+    const dl = daysLeft(u);
+    if (u.active && dl !== null && dl <= 3 && !u.warned) {
+      await send(env, u.id, `⏳ Курсқа доступтың бітуіне ${dl} күн қалды. Үлгеріп қал! 💪`);
+      u.warned = true;
+      await kvPut(env, 'u:' + u.id, u);
+    }
     if (!u.active || u.done >= lessons.length) continue;
     if (Date.now() - (u.last || 0) < 2 * DAY) continue;
     if (Date.now() - (u.rem || 0) < 2 * DAY) continue;
@@ -565,6 +698,38 @@ async function reminders(env) {
     u.rem = Date.now();
     await kvPut(env, 'u:' + u.id, u);
   }
+}
+
+function certPage(u) {
+  const d = new Date(u.cert);
+  const date = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+  return `<!doctype html><html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сертификат — ${esc(u.name)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;900&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#0b0b0c;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;font-family:Manrope,sans-serif;color:#f2efe9}
+.c{width:min(100%,440px);aspect-ratio:9/16;position:relative;overflow:hidden;border-radius:22px;padding:34px 28px;display:flex;flex-direction:column;
+background:radial-gradient(120% 70% at 50% 0%,#3a1010 0%,#140909 45%,#0b0b0c 100%);border:1px solid #ffffff1a}
+.c:before{content:"";position:absolute;inset:12px;border:1px solid #e0302a55;border-radius:14px;pointer-events:none}
+.logo{font-family:Montserrat;font-weight:900;letter-spacing:.18em;font-size:15px}
+.logo b{color:#e0302a}
+.sub{font-size:11px;letter-spacing:.3em;opacity:.55;margin-top:6px;text-transform:uppercase}
+.mid{margin:auto 0;text-align:left}
+.k{font-size:12px;letter-spacing:.35em;color:#e0302a;text-transform:uppercase}
+h1{font-family:Montserrat;font-weight:900;font-size:clamp(30px,10vw,44px);line-height:1;margin:14px 0 26px;text-transform:uppercase}
+.n{font-family:Montserrat;font-weight:500;font-size:clamp(22px,7vw,30px);line-height:1.15;border-bottom:1px solid #ffffff33;padding-bottom:14px}
+.t{margin-top:16px;font-size:15px;line-height:1.5;opacity:.8}
+.f{display:flex;justify-content:space-between;align-items:flex-end;font-size:12px;opacity:.75}
+.f div b{display:block;font-size:14px;opacity:1;color:#f2efe9;margin-top:4px}
+.dot{width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff5a4f,#9d120d);box-shadow:0 0 40px #e0302a88}
+</style></head><body><div class="c">
+<div><div class="logo">ӘРЕКЕТ<b>.</b></div><div class="sub">Мобилография</div></div>
+<div class="mid"><div class="k">Сертификат</div><h1>Курсты<br>аяқтады</h1>
+<div class="n">${esc(u.name)}</div>
+<div class="t">«ӘРЕКЕТ | Мобилография» курсының барлық сабағын өтіп, ${u.done} тапсырманы орындады.</div></div>
+<div class="f"><div>Берілген күні<b>${date}</b></div><div class="dot"></div><div style="text-align:right">№<b>${String(u.id).slice(-6)}</b></div></div>
+</div></body></html>`;
 }
 
 export default {
@@ -579,6 +744,7 @@ export default {
       if (!me.ok) return html('❌ Токен дұрыс емес. Cloudflare-де BOT_TOKEN-ді тексеріңіз.');
       const cfg = await getCfg(env);
       cfg.botname = me.result.username;
+      cfg.origin = url.origin;
       await kvPut(env, 'cfg', cfg);
       const wh = await tg(env, 'setWebhook', {
         url: `${url.origin}/hook`,
@@ -589,6 +755,13 @@ export default {
       await tg(env, 'setMyCommands', { commands: [{ command: 'start', description: 'Бастау / мәзір' }] });
       await tg(env, 'setMyDescription', { description: 'ӘРЕКЕТ | Мобилография — жабық курс. Кіру тек доступ арқылы.' });
       return html(wh.ok ? `✅ Дайын! Енді Telegram-да @${me.result.username} ботына кіріп, <b>Start</b> басыңыз.` : '❌ Қате: ' + esc(JSON.stringify(wh)));
+    }
+
+    if (url.pathname.startsWith('/cert/')) {
+      const [id, sig] = url.pathname.slice(6).split('-');
+      const u = id && (await kvGet(env, 'u:' + id));
+      if (!u || !u.cert || sig !== (await certSig(env, id))) return html('Сертификат табылмады.');
+      return new Response(certPage(u), { headers: { 'content-type': 'text/html; charset=utf-8' } });
     }
 
     if (url.pathname === '/hook' && req.method === 'POST') {
