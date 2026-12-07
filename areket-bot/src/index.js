@@ -1,4 +1,37 @@
-// ӘРЕКЕТ | Сабақтары — курс боты (Cloudflare Worker + KV)
+// ӘРЕКЕТ | Сабақтары — курс боты (Cloudflare Worker + Durable Object қойма)
+import { DurableObject } from 'cloudflare:workers';
+
+// Барлық дерек бір жерде, ретімен сақталады (KV сияқты кешігу жоқ)
+export class Store extends DurableObject {
+  async get(k) {
+    const v = await this.ctx.storage.get(k);
+    return v === undefined ? null : v;
+  }
+  async put(k, v) {
+    await this.ctx.storage.put(k, v);
+  }
+  async del(k) {
+    await this.ctx.storage.delete(k);
+  }
+  async list(prefix) {
+    return [...(await this.ctx.storage.list({ prefix })).values()];
+  }
+  // Сабақты атомарлы қосу
+  async addLesson(lesson) {
+    const lessons = (await this.ctx.storage.get('lessons')) || [];
+    const i = lessons.findIndex((l) => l.f === lesson.f);
+    if (i >= 0) return { dup: true, no: i + 1 };
+    lessons.push(lesson);
+    await this.ctx.storage.put('lessons', lessons);
+    return { no: lessons.length, t: lesson.t };
+  }
+  // Ескі KV-дан бір рет көшіру
+  async migrate(items) {
+    if (await this.ctx.storage.get('_migrated')) return;
+    for (const [k, v] of items) if ((await this.ctx.storage.get(k)) === undefined) await this.ctx.storage.put(k, v);
+    await this.ctx.storage.put('_migrated', true);
+  }
+}
 
 const DAY = 86400000;
 
@@ -39,8 +72,27 @@ const send = (env, chat_id, text, extra = {}) =>
 
 const esc = (s = '') => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-const kvGet = (env, k) => env.DB.get(k, 'json');
-const kvPut = (env, k, v) => env.DB.put(k, JSON.stringify(v));
+const db = (env) => env.STORE.get(env.STORE.idFromName('main'));
+const kvGet = (env, k) => db(env).get(k);
+const kvPut = (env, k, v) => db(env).put(k, v);
+
+async function migrateFromKV(env) {
+  if (!env.DB || (await db(env).get('_migrated'))) return;
+  const items = [];
+  let cursor;
+  do {
+    const r = await env.DB.list({ cursor });
+    for (const k of r.keys) {
+      const raw = await env.DB.get(k.name);
+      if (raw === null) continue;
+      let v = raw;
+      if (k.name !== 'bot_token') { try { v = JSON.parse(raw); } catch {} }
+      items.push([k.name, v]);
+    }
+    cursor = r.list_complete ? null : r.cursor;
+  } while (cursor);
+  await db(env).migrate(items);
+}
 
 const getCfg = async (env) => (await kvGet(env, 'cfg')) || {};
 const getLessons = async (env) => (await kvGet(env, 'lessons')) || [];
@@ -144,28 +196,17 @@ async function sendLesson(env, chat_id, lesson, no) {
 }
 
 async function listUsers(env) {
-  const out = [];
-  let cursor;
-  do {
-    const r = await env.DB.list({ prefix: 'u:', cursor });
-    for (const k of r.keys) {
-      const u = await kvGet(env, k.name);
-      if (u) out.push(u);
-    }
-    cursor = r.list_complete ? null : r.cursor;
-  } while (cursor);
-  return out;
+  return db(env).list('u:');
 }
 
 // ---------- сабақ қосу ----------
 
 async function addLesson(env, msg, media) {
-  const lessons = await getLessons(env);
-  if (lessons.some((l) => l.f === media.f)) return { dup: true, no: lessons.findIndex((l) => l.f === media.f) + 1 };
-  const lesson = { ...media, cap: msg.caption || '', ent: msg.caption_entities || undefined, t: titleOf(msg.caption) };
-  lessons.push(lesson);
-  await kvPut(env, 'lessons', lessons);
-  const no = lessons.length;
+  const lesson = { ...media, cap: msg.caption || '', t: titleOf(msg.caption) };
+  if (msg.caption_entities) lesson.ent = msg.caption_entities;
+  const res = await db(env).addLesson(lesson);
+  if (res.dup) return res;
+  const no = res.no;
   // барлық сабақты бітіріп, жаңасын күтіп отырғандарға хабар
   const users = await listUsers(env);
   for (const u of users) {
@@ -532,9 +573,9 @@ async function onCallback(env, cq) {
   if (data.startsWith('OK:') || data.startsWith('NO:')) {
     const id = data.slice(3);
     const p = await kvGet(env, 'pend:' + id);
-    await env.DB.delete('req:' + id);
+    await db(env).del('req:' + id);
     if (!p) return answer('Сұраныс табылмады');
-    await env.DB.delete('pend:' + id);
+    await db(env).del('pend:' + id);
     const ok = data.startsWith('OK:');
     if (ok) await activateStudent(env, p);
     else await send(env, +id, 'Өкінішке қарай, сұраныс қабылданбады.');
@@ -737,7 +778,8 @@ export default {
     const url = new URL(req.url);
     const html = (body) => new Response(`<meta name=viewport content="width=device-width"><body style="font:20px sans-serif;padding:24px">${body}</body>`, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 
-    if (!env.BOT_TOKEN) env.BOT_TOKEN = await env.DB.get('bot_token');
+    await migrateFromKV(env);
+    if (!env.BOT_TOKEN) env.BOT_TOKEN = await db(env).get('bot_token');
 
     // Токенді бір рет енгізу беті (токен қойылған соң жабылады)
     if (!env.BOT_TOKEN) {
@@ -747,7 +789,7 @@ export default {
         if (!/^\d+:[\w-]{30,}$/.test(t)) return html('❌ Токен дұрыс емес. Ол <code>123456789:AAH...</code> сияқты болуы керек.<br><br><a href="/settoken">Қайта көру</a>');
         const r = await (await fetch(`https://api.telegram.org/bot${t}/getMe`)).json();
         if (!r.ok) return html('❌ Telegram бұл токенді қабылдамады. BotFather-дан қайта көшіріп көріңіз.<br><br><a href="/settoken">Қайта көру</a>');
-        await env.DB.put('bot_token', t);
+        await db(env).put('bot_token', t);
         return Response.redirect(url.origin + '/setup', 302);
       }
       return html(`<h2>🎬 ӘРЕКЕТ боты</h2><p>BotFather берген токенді осы жерге қойыңыз:</p>
@@ -766,7 +808,7 @@ export default {
         url: `${url.origin}/hook`,
         secret_token: await hookSecret(env),
         allowed_updates: ['message', 'callback_query', 'channel_post', 'my_chat_member'],
-        drop_pending_updates: true,
+        max_connections: 1,
       });
       await tg(env, 'setMyCommands', { commands: [{ command: 'start', description: 'Бастау / мәзір' }] });
       await tg(env, 'setMyDescription', { description: 'ӘРЕКЕТ | Мобилография — жабық курс. Кіру тек доступ арқылы.' });
@@ -795,7 +837,8 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    if (!env.BOT_TOKEN) env.BOT_TOKEN = await env.DB.get('bot_token');
+    await migrateFromKV(env);
+    if (!env.BOT_TOKEN) env.BOT_TOKEN = await db(env).get('bot_token');
     if (!env.BOT_TOKEN) return;
     ctx.waitUntil(reminders(env));
   },

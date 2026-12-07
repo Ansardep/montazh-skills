@@ -11,3 +11,11 @@ id = "41fd01adcf594ac4b55a680e3aa01d08"
 # Күн сайын 10:00 (Алматы) — тапсырма жібермегендерге еске салу
 [triggers]
 crons = ["0 5 * * *"]
+
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "Store"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Store"]
