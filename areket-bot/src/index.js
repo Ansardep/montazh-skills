@@ -737,7 +737,23 @@ export default {
     const url = new URL(req.url);
     const html = (body) => new Response(`<meta name=viewport content="width=device-width"><body style="font:20px sans-serif;padding:24px">${body}</body>`, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 
-    if (!env.BOT_TOKEN) return html('⚠️ BOT_TOKEN әлі қойылмаған.');
+    if (!env.BOT_TOKEN) env.BOT_TOKEN = await env.DB.get('bot_token');
+
+    // Токенді бір рет енгізу беті (токен қойылған соң жабылады)
+    if (!env.BOT_TOKEN) {
+      if (url.pathname === '/settoken' && req.method === 'POST') {
+        const form = await req.formData();
+        const t = String(form.get('t') || '').trim();
+        if (!/^\d+:[\w-]{30,}$/.test(t)) return html('❌ Токен дұрыс емес. Ол <code>123456789:AAH...</code> сияқты болуы керек.<br><br><a href="/settoken">Қайта көру</a>');
+        const r = await (await fetch(`https://api.telegram.org/bot${t}/getMe`)).json();
+        if (!r.ok) return html('❌ Telegram бұл токенді қабылдамады. BotFather-дан қайта көшіріп көріңіз.<br><br><a href="/settoken">Қайта көру</a>');
+        await env.DB.put('bot_token', t);
+        return Response.redirect(url.origin + '/setup', 302);
+      }
+      return html(`<h2>🎬 ӘРЕКЕТ боты</h2><p>BotFather берген токенді осы жерге қойыңыз:</p>
+<form method="post" action="/settoken"><input name="t" autocomplete="off" placeholder="123456789:AAH..." style="width:100%;font-size:18px;padding:12px;border:1px solid #999;border-radius:10px">
+<button style="margin-top:14px;width:100%;font-size:20px;padding:14px;border:0;border-radius:10px;background:#e0302a;color:#fff">Сақтау</button></form>`);
+    }
 
     if (url.pathname === '/setup') {
       const me = await tg(env, 'getMe', {});
@@ -779,6 +795,8 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
+    if (!env.BOT_TOKEN) env.BOT_TOKEN = await env.DB.get('bot_token');
+    if (!env.BOT_TOKEN) return;
     ctx.waitUntil(reminders(env));
   },
 };
