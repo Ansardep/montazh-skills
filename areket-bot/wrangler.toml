@@ -1,0 +1,12 @@
+name = "areket-bot"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+# KV_ID орнына деплой кезінде нақты ID қойылады
+[[kv_namespaces]]
+binding = "DB"
+id = "KV_ID"
+
+# Күн сайын 10:00 (Алматы) — тапсырма жібермегендерге еске салу
+[triggers]
+crons = ["0 5 * * *"]
