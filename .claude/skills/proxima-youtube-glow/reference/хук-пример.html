@@ -1,0 +1,419 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Хук v6 — тёмный неон, синий glow, 16:9, 4K. Без сайта, без рамок-уголков и надписей по углам.
+     Текст по центру, каждое слово появляется быстро и точно на слове (время из распознавания голоса хука: engine/out/hook_words.json),
+     строки вплотную. Фон: звёзды, ползунки, матрица клеток. Время в сценах — секунды хука. -->
+<script src="hook2_map.js"></script>
+<style>
+@font-face{font-family:G;src:url(../a/fonts/Gotham\ Black.ttf);font-weight:900}
+@font-face{font-family:G;src:url(../a/fonts/Gotham\ Bold.ttf);font-weight:700}
+@font-face{font-family:G;src:url(../a/fonts/Gotham\ Medium.ttf);font-weight:500}
+@font-face{font-family:G;src:url(../a/fonts/Gotham\ Book.ttf);font-weight:400}
+html,body{margin:0;background:#000;overflow:hidden;width:1920px;height:1080px}
+canvas{display:block;width:1920px;height:1080px}
+</style></head>
+<body><canvas id="cv" width="3840" height="2160"></canvas>
+<script>
+const W = 1920, H = 1080, FPS = 30, K = 2;
+const A = '#3d7dff', AG = 'rgba(61,125,255,', AL = '#8fb6ff', BG = '#04050a';
+const END = HOOKLEN;
+const SFX = window.SFX = [];
+const sfx = (t, n, v = .2) => SFX.push([+t.toFixed(3), n, v]);
+
+const cv = document.getElementById('cv'), X = cv.getContext('2d');
+const oc = document.createElement('canvas'); oc.width = W * K; oc.height = H * K; const O = oc.getContext('2d');
+
+// ---------- утилиты ----------
+const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const eo = x => 1 - Math.pow(1 - cl(x), 3);
+const eio = x => { x = cl(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const lerp = (a, b, p) => a + (b - a) * p;
+const rnd = i => { const v = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); };
+const F = (w, z) => `${w} ${z}px G`;
+function glow(c, col, b) { c.shadowColor = col; c.shadowBlur = b * K; }
+function noGlow(c) { c.shadowBlur = 0; }
+function text(c, str, x, y, size, w = 700, col = '#fff', align = 'left', g = 0, ls = 0) {
+  c.font = F(w, size); c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillStyle = col; c.letterSpacing = ls + 'px';
+  if (g) glow(c, col === '#fff' ? 'rgba(255,255,255,.45)' : col, g);
+  c.fillText(str, x, y); noGlow(c); c.letterSpacing = '0px';
+}
+const LEAD = .04;   // слово появляется чуть раньше звука — глаз успевает
+// одно слово/фраза: быстро (0,16 с) поднимается и проявляется целиком — читается сразу
+function tw(c, t, t0, str, x, y, size, w = 900, col = '#fff', align = 'center', ls = -3) {
+  const p = eo((t - t0 + LEAD) / .16); if (p <= 0) return;
+  c.save(); c.globalAlpha *= p; c.font = F(w, size); c.letterSpacing = ls + 'px';
+  const tw_ = c.measureText(str).width, cx = align === 'center' ? x : align === 'left' ? x + tw_ / 2 : x - tw_ / 2;
+  c.letterSpacing = '0px';
+  c.translate(cx, y + (1 - p) * size * .22); const k = .94 + .06 * p; c.scale(k, k);
+  const g = col === A ? 34 : col === '#fff' && size > 120 ? 22 : 0;
+  text(c, str, 0, 0, size, w, col, 'center', g, ls);
+  if (col === A) text(c, str, 0, 0, size, w, '#d6e4ff', 'center', 0, ls), c.globalAlpha *= .0;
+  c.restore();
+}
+// строка из слов, каждое — на своём времени; раскладка заранее, ничего не прыгает
+function row(c, t, list, x, y, size, w = 500, align = 'center', base = 'rgba(255,255,255,.88)') {
+  c.font = F(w, size); const sp = c.measureText(' ').width;
+  const ws = list.map(o => c.measureText(o[1]).width), tot = ws.reduce((a, b) => a + b, 0) + sp * (list.length - 1);
+  let cx = align === 'center' ? x - tot / 2 : align === 'right' ? x - tot : x;
+  list.forEach((o, i) => { tw(c, t, o[0], o[1], cx + ws[i] / 2, y, size, w, o[2] || base, 'center', 0); cx += ws[i] + sp; });
+}
+function line(c, x1, y1, x2, y2, col = 'rgba(255,255,255,.8)', w = 2, g = 0) {
+  c.strokeStyle = col; c.lineWidth = w; if (g) glow(c, col, g); c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); noGlow(c);
+}
+function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
+// плавное появление предмета (без пружины): поднимается и проявляется
+function rise(c, t, t0, cx, cy, fn, dur = .45, dy = 40) {
+  const p = eo((t - t0) / dur); if (p <= 0) return;
+  c.save(); c.globalAlpha *= p; c.translate(cx, cy + (1 - p) * dy); const k = .96 + .04 * p; c.scale(k, k); fn(c, p); c.restore();
+}
+function orb(c, x, y, r = 12, a = 1) {
+  c.save(); c.globalAlpha *= a;
+  let g = c.createRadialGradient(x, y, 0, x, y, r * 8); g.addColorStop(0, AG + '.5)'); g.addColorStop(.3, AG + '.15)'); g.addColorStop(1, AG + '0)');
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r * 8, 0, 7); c.fill();
+  g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, '#fff'); g.addColorStop(.5, '#cfe0ff'); g.addColorStop(1, AG + '0)');
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.restore();
+}
+
+// ---------- картинки ----------
+const IMG = {}, pend = [];
+function img(src) { let im = IMG[src]; if (!im) { im = IMG[src] = new Image(); im.src = src; pend.push(im.decode().catch(() => {})); } return im; }
+const ok = im => im.complete && im.naturalWidth > 0;
+const N = { reel_mecca: 270 };
+const clip = (name, ct) => { const n = N[name], i = ((Math.floor(ct * 30) % n) + n) % n; return img(`frames/${name}/f${String(i + 1).padStart(5, '0')}.jpg`); };
+function cover(c, im, x, y, w, h) {
+  if (!ok(im)) return; const r = Math.max(w / im.naturalWidth, h / im.naturalHeight), iw = im.naturalWidth * r, ih = im.naturalHeight * r;
+  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.drawImage(im, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih); c.restore();
+}
+const fade = (c, x, y, w, h) => { const g = c.createLinearGradient(0, y + h * .72, 0, y + h); g.addColorStop(0, 'rgba(4,5,10,0)'); g.addColorStop(1, BG); c.fillStyle = g; c.fillRect(x - 2, y + h * .72, w + 4, h * .28 + 2); };
+function cutout(c, src, cx, by, h, a = 1, dim = 0) {
+  const im = img(src); if (!ok(im)) return; const w = im.naturalWidth * h / im.naturalHeight;
+  c.save(); c.globalAlpha *= a; if (dim > .01) c.filter = `brightness(${1 - dim})`; c.drawImage(im, cx - w / 2, by - h, w, h); c.filter = 'none'; fade(c, cx - w / 2, by - h, w, h); c.restore();
+}
+function SRC_OF(t) { let acc = 0; for (const [a, b] of KEEP) { if (t <= acc + (b - a)) return a + (t - acc); acc += b - a; } return KEEP.at(-1)[1]; }
+const speakerSrc = t => `frames/cut/f${String(Math.round(SRC_OF(t) * 30) + 1).padStart(5, '0')}.webp`;
+function halo(c, x, y, r, a = 1) {   // мягкое синее свечение за фигурой
+  const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, AG + (.34 * a) + ')'); g.addColorStop(.55, AG + (.1 * a) + ')'); g.addColorStop(1, AG + '0)');
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+}
+function logoCircle(c, t, t0, src, cx, cy, r) {
+  rise(c, t, t0, cx, cy, c => {
+    c.beginPath(); c.arc(0, 0, r + 10, 0, 7); c.strokeStyle = A; c.lineWidth = 3; glow(c, A, 26); c.stroke(); noGlow(c);
+    const im = img(src); if (ok(im)) { c.save(); c.beginPath(); c.arc(0, 0, r, 0, 7); c.clip(); c.drawImage(im, -r, -r, r * 2, r * 2); c.restore(); }
+    c.save(); c.rotate((t - t0) * .6); c.setLineDash([3, 14]); c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, r + 36, 0, 7); c.stroke(); c.restore();
+  }, .5, 30);
+}
+function repostIcon(c, size, col = '#fff') {
+  c.save(); c.scale(size / 24, size / 24); c.translate(-12, -12); c.strokeStyle = col; c.lineWidth = 1.9; c.lineCap = 'round'; c.lineJoin = 'round'; glow(c, AG + '.8)', 8);
+  ['M17 1l4 4-4 4', 'M3 11V9a4 4 0 0 1 4-4h14', 'M7 23l-4-4 4-4', 'M21 13v2a4 4 0 0 1-4 4H3'].forEach(p => c.stroke(new Path2D(p))); noGlow(c); c.restore();
+}
+function eyeIcon(c, size) {
+  c.save(); c.scale(size / 24, size / 24); c.translate(-12, -12); c.strokeStyle = '#fff'; c.lineWidth = 1.9;
+  c.stroke(new Path2D('M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z')); c.beginPath(); c.arc(12, 12, 3, 0, 7); c.stroke(); c.restore();
+}
+
+// ---------- фон: сетка, звёзды; детали: ползунки, матрица клеток ----------
+function background(c, t) {
+  c.fillStyle = BG; c.fillRect(0, 0, W, H);
+  const off = (t * 8) % 80;
+  for (let x = -80 + off; x < W + 80; x += 80) line(c, x, 0, x, H, 'rgba(255,255,255,.05)', 1);
+  for (let y = -80 + off * .5; y < H + 80; y += 80) line(c, 0, y, W, y, 'rgba(255,255,255,.05)', 1);
+  for (let i = 0; i < 140; i++) {   // звёзды
+    const x = (rnd(i) * W + t * (4 + rnd(i + 7) * 10)) % W, y = rnd(i + 99) * H, tw = .35 + .65 * Math.abs(Math.sin(t * (1 + rnd(i + 3) * 2) + i));
+    c.fillStyle = `rgba(200,215,255,${(.15 + rnd(i + 5) * .45) * tw})`; const r = rnd(i + 11) < .08 ? 2.2 : 1.2; c.fillRect(x, y, r, r);
+  }
+  const v = c.createRadialGradient(W / 2, H / 2, 260, W / 2, H / 2, 1050); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.8)'); c.fillStyle = v; c.fillRect(0, 0, W, H);
+}
+function sliders(c, t, x, y, a = 1, seed = 0) {
+  c.save(); c.globalAlpha *= .55 * a;
+  for (let i = 0; i < 3; i++) {
+    const yy = y + i * 26, k = .5 + .42 * Math.sin(t * (1.1 + i * .37) + seed + i * 2);
+    line(c, x, yy, x + 220, yy, 'rgba(255,255,255,.25)', 2); line(c, x, yy, x + 220 * k, yy, A, 2, 8);
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(x + 220 * k, yy, 5, 0, 7); c.fill();
+  }
+  c.restore();
+}
+function matrix(c, t, x, y, cols = 7, rows = 4, a = 1, seed = 0) {
+  c.save(); c.globalAlpha *= .6 * a; const st = Math.floor(t * 6);
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+    const on = rnd(st * 31 + i * 7 + j * 13 + seed) > .72;
+    c.fillStyle = on ? AG + '.9)' : 'rgba(255,255,255,.08)'; if (on) glow(c, A, 8); c.fillRect(x + i * 20, y + j * 20, 13, 13); noGlow(c);
+  }
+  c.restore();
+}
+function planet(c, t, cx, cy, r, a = 1) {
+  c.save(); c.globalAlpha *= a;
+  const g = c.createRadialGradient(cx - r * .3, cy - r * .4, r * .1, cx, cy, r); g.addColorStop(0, '#1a2440'); g.addColorStop(1, '#05070e');
+  c.fillStyle = g; c.beginPath(); c.arc(cx, cy, r, 0, 7); c.fill();
+  c.strokeStyle = AG + '.75)'; c.lineWidth = 3; glow(c, A, 30); c.beginPath(); c.arc(cx, cy, r, Math.PI * 1.05, Math.PI * 1.95); c.stroke(); noGlow(c);
+  c.restore();
+}
+// набор деталей для сцены: места подобраны так, чтобы не лезть на текст
+function deco(c, t, d) {
+  if (d.sl) sliders(c, t, d.sl[0], d.sl[1], 1, d.seed || 0);
+  if (d.mx) matrix(c, t, d.mx[0], d.mx[1], d.mx[2] || 7, d.mx[3] || 4, 1, d.seed || 0);
+  if (d.pl) planet(c, t, d.pl[0], d.pl[1], d.pl[2], d.pl[3] ?? 1);
+}
+
+// ================== СЦЕНЫ (секунды хука) ==================
+const SC = [];
+const scene = (a, b, f, o = {}) => SC.push({ a, b: b > 90 ? 999 : b, f, ...o });
+
+// 1–3. Фото Нұрсерік справа — живёт через три сцены (без склеек)
+function me(c, t) {
+  const p = eo(t / .5), sad = eo((t - 1.42) / .6), no = eo((t - 3.78) / .4);
+  halo(c, 1560, 560, 500, p * (1 - .6 * sad));
+  cutout(c, 'frames/ph_desk.png', 1520, H + 30 + (1 - p) * 60, 760, p, .15 + .35 * sad + .15 * no);
+}
+// одна большая строка слева (слова по своему времени), над ней мелкая — вплотную; одна и та же позиция в сценах 1–3
+const LX = 110, LY = 600, LW = 1120;
+function bigline(c, t, list, size = 150) {
+  c.font = F(900, size); c.letterSpacing = '-4px'; const sp = c.measureText(' ').width;
+  const ws = list.map(o => c.measureText(o[1]).width); c.letterSpacing = '0px';
+  const tot = ws.reduce((a, b) => a + b, 0) + sp * (list.length - 1), k = Math.min(1, LW / tot), z = size * k;
+  let x = LX; list.forEach((o, i) => { tw(c, t, o[0], o[1], x + ws[i] * k / 2, LY, z, 900, o[2] || '#fff', 'center', -4 * k); x += (ws[i] + sp) * k; });
+  return z;
+}
+const small = (c, t, list) => row(c, t, list, LX + 6, LY - 132, 62, 500, 'left');
+// уход строки перед следующей сценой — быстро растворяется
+const outA = (t, b) => 1 - eo((t - (b - .1)) / .1);
+// 1. мен бір сайт жасадым (0 – 1.1)
+sfx(0, 'w_soft', .12); sfx(.4, 'pop', .14);
+scene(0, 1.1, (c, t) => {
+  deco(c, t, { sl: [120, 900], mx: [120, 120], seed: 1 });
+  me(c, t);
+  c.save(); c.globalAlpha = outA(t, 1.1);
+  small(c, t, [[0, 'мен'], [.2, 'бір']]);
+  bigline(c, t, [[.4, 'САЙТ'], [.62, 'ЖАСАДЫМ', A]]);
+  c.restore();
+}, { ca: 0 });
+// 2. бірақ өкінішке орай (1.1 – 2.46)
+sfx(1.42, 'swish', .1);
+scene(1.1, 2.46, (c, t) => {
+  deco(c, t, { sl: [120, 900], mx: [120, 120], seed: 1 });
+  me(c, t);
+  c.save(); c.globalAlpha = outA(t, 2.46);
+  small(c, t, [[1.1, 'бірақ']]);
+  bigline(c, t, [[1.42, 'ӨКІНІШКЕ'], [1.9, 'ОРАЙ', A]]);
+  c.restore();
+}, { cont: 1, ca: 0 });
+// 3. оны ешкім сатып алған жоқ (2.46 – 4.4) — без звука «дың»
+sfx(3.26, 'swish', .1); sfx(3.95, 'tick', .14);
+scene(2.46, 4.4, (c, t) => {
+  deco(c, t, { sl: [120, 900], mx: [120, 120], seed: 1 });
+  me(c, t);
+  small(c, t, [[2.46, 'оны'], [2.66, 'ешкім']]);
+  bigline(c, t, [[3.26, 'САТЫП'], [3.5, 'АЛҒАН'], [3.78, 'ЖОҚ', A]]);
+  rise(c, t, 3.95, LX + 200, LY + 90, c => { c.font = F(900, 38); const hw = c.measureText('САТЫЛЫМ: 0').width / 2 + 44;
+    rr(c, -hw, -38, hw * 2, 76, 38); c.fillStyle = 'rgba(10,14,30,.85)'; c.fill(); c.strokeStyle = A; c.lineWidth = 2; glow(c, A, 16); c.stroke(); noGlow(c);
+    text(c, 'САТЫЛЫМ: 0', 0, 13, 38, 900, '#fff', 'center'); }, .35, 20);
+}, { cont: 1, ca: 0 });
+
+// 4. НО, НО (4.4 – 5.4)
+sfx(4.4, 'click', .25); sfx(4.74, 'click', .25);
+scene(4.4, 5.4, (c, t) => {
+  const second = t > 4.74 - LEAD;
+  c.fillStyle = second ? '#e9f0ff' : A; c.fillRect(0, 0, W, H);
+  tw(c, t, 4.4, 'НО', W / 2 - 330, 650, 360, 900, '#070a14', 'center', -8);
+  tw(c, t, 4.74, 'НО', W / 2 + 340, 650, 360, 900, second ? A : '#070a14', 'center', -8);
+}, { noFx: 1 });
+
+// 5. қайраттың официальный СМИ каналы — игроки (5.4 – 7.7)
+sfx(5.42, 'w_soft', .1); sfx(6.72, 'swish', .12);
+scene(5.4, 7.7, (c, t) => {
+  deco(c, t, { mx: [1640, 110], seed: 5 });
+  // «СМИ КАНАЛЫ» + эмблема — одна строка, вылетает из-за голов игроков вверх; игроки стоят впереди
+  const up = eio((t - 6.68) / .45), ly = lerp(640, 478, up);
+  if (t > 6.68) {
+    c.save(); c.globalAlpha = eo((t - 6.68) / .2);
+    c.font = F(900, 170); c.letterSpacing = '-5px'; const w1 = c.measureText('СМИ').width, w2 = c.measureText('КАНАЛЫ').width, sp = 50, lr = 78; c.letterSpacing = '0px';
+    const tot = w1 + sp + lr * 2 + sp + w2, x0 = W / 2 - tot / 2;
+    text(c, 'СМИ', x0 + w1 / 2, ly, 170, 900, A, 'center', 34, -5); text(c, 'СМИ', x0 + w1 / 2, ly, 170, 900, '#d6e4ff', 'center', 0, -5);
+    const lx = x0 + w1 + sp + lr, lyc = ly - 62;
+    c.beginPath(); c.arc(lx, lyc, lr + 8, 0, 7); c.strokeStyle = A; c.lineWidth = 3; glow(c, A, 24); c.stroke(); noGlow(c);
+    const im = img('frames/logo_smi.png'); if (ok(im)) { c.save(); c.beginPath(); c.arc(lx, lyc, lr, 0, 7); c.clip(); c.drawImage(im, lx - lr, lyc - lr, lr * 2, lr * 2); c.restore(); }
+    if (t > 7.06 - LEAD) { const q = eo((t - 7.06 + LEAD) / .16); c.globalAlpha *= q; text(c, 'КАНАЛЫ', x0 + w1 + sp + lr * 2 + sp + w2 / 2, ly + (1 - q) * 30, 170, 900, '#fff', 'center', 22, -5); }
+    c.restore();
+  }
+  const row5 = [['gustavo', 380], ['afriko', 700], ['mata', 960], ['kasabulat', 1220], ['martynovich', 1540]];
+  row5.forEach(([n, x], i) => {
+    const t0 = 5.42 + [2, 1, 0, 1, 2][i] * .16, q = eio((t - t0) / .9); if (t < t0) return;
+    const hh = i === 2 ? 700 : (i === 1 || i === 3) ? 640 : 580;
+    cutout(c, `frames/players/${n}_c.png`, x, H + 40 + (1 - q) * 180, hh, eo((t - t0) / .6));
+  });
+});
+
+// 6. көріп, қарап — 8 постов по одному, плавно, без текста (7.7 – 8.78)
+const POSTS = ['match', 'ultras1', 'team', 'night', '3kun', 'almaty', 'player', 'stands'];
+POSTS.forEach((_, i) => sfx(7.7 + i * .12, 'tick', .08));
+scene(7.7, 8.78, (c, t) => {
+  POSTS.forEach((n, i) => {
+    const t0 = 7.66 + i * .12, p = eo((t - t0) / .45); if (p <= 0) return;
+    const col = i % 4, rw = Math.floor(i / 4), w = 300, h = 386, x = 250 + col * 370, y = 90 + rw * 470 + (1 - p) * 50;
+    c.save(); c.globalAlpha = p; rr(c, x, y, w, h, 14); c.save(); c.clip(); cover(c, img(`frames/sq_${n}.jpg`), x, y, w, h); c.restore();
+    c.strokeStyle = AG + '.55)'; c.lineWidth = 2; glow(c, A, 10); c.stroke(); noGlow(c);
+    c.save(); c.translate(x + 30, y + h - 24); eyeIcon(c, 22); c.restore(); text(c, (2 + rnd(i) * 9).toFixed(1) + 'K', x + 50, y + h - 16, 20, 700, '#fff');
+    c.restore();
+  });
+});
+
+// 7. «Руководство көрсін» «Жанкүйерлер көрсін» деп (8.78 – 12.2) — каждый комментарий целиком одним движением
+sfx(8.8, 'pop', .14); sfx(10.6, 'pop', .14);
+scene(8.78, 12.2, (c, t) => {
+  deco(c, t, { sl: [120, 960], seed: 3 });
+  const p = eo((t - 8.78) / .4);
+  halo(c, 1480, 620, 480, p);
+  cutout(c, speakerSrc(t), 1480, H + 10, 880, p);
+  // комментарии: аватар + строка, плотной стопкой; каждый целиком одним плавным движением
+  const bub = (y, t0, str, hi) => rise(c, t, t0 - LEAD, 620, y, c => {
+    rr(c, -480, -70, 960, 140, 28); c.fillStyle = 'rgba(12,16,32,.88)'; c.fill(); c.strokeStyle = hi ? AG + '.9)' : 'rgba(255,255,255,.18)'; c.lineWidth = 2; if (hi) glow(c, A, 14); c.stroke(); noGlow(c);
+    const g = c.createLinearGradient(-440, -30, -380, 30); g.addColorStop(0, '#6aa0ff'); g.addColorStop(1, '#1d3fa8');
+    c.fillStyle = g; c.beginPath(); c.arc(-410, 0, 34, 0, 7); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.arc(-410, -8, 11, 0, 7); c.fill(); c.beginPath(); c.ellipse(-410, 20, 19, 12, 0, Math.PI, 0); c.fill();
+    text(c, str, -350, 18, 52, 900, '#fff', 'left', 0, -1);
+    c.save(); c.translate(430, 0); c.strokeStyle = hi ? A : 'rgba(255,255,255,.5)'; c.lineWidth = 3; c.stroke(new Path2D('M0 10 C-22 -4 -16 -22 0 -10 C16 -22 22 -4 0 10Z')); c.restore();
+  }, .32, 24);
+  bub(410, 8.78, 'Руководство көрсін', t < 10.58);
+  bub(566, 10.58, 'Жанкүйерлер көрсін', t >= 10.58);
+  tw(c, t, 11.8, 'ДЕП', 620, 760, 110, 900, A);
+});
+
+// 8. өзіне алып кетті — орбита постов + репост (12.2 – 14.12)
+sfx(12.22, 'w_soft', .1); sfx(13.2, 'pop', .14);
+scene(12.2, 14.12, (c, t) => {
+  const sq = ['match', 'almaty', '3kun', 'player', 'night', 'team'], p = eo((t - 12.2) / .7);
+  c.save(); c.strokeStyle = AG + (.3 * p) + ')'; c.lineWidth = 2; c.beginPath(); c.ellipse(W / 2, 560, 720 * p, 300 * p, 0, 0, 7); c.stroke(); c.restore();
+  sq.forEach((n, i) => {
+    const ang = i / 6 * Math.PI * 2 + (t - 12.2) * .7, x = W / 2 + Math.cos(ang) * 720 * p, y = 560 + Math.sin(ang) * 300 * p, z = (Math.sin(ang) + 1.6) / 2.6, w = 190 * z, h = 245 * z;
+    c.save(); c.globalAlpha = p * (.35 + .5 * z); rr(c, x - w / 2, y - h / 2, w, h, 10); c.save(); c.clip(); cover(c, img(`frames/sq_${n}.jpg`), x - w / 2, y - h / 2, w, h); c.restore();
+    c.strokeStyle = AG + '.6)'; c.lineWidth = 2; c.stroke(); c.restore();
+  });
+  rise(c, t, 13.2 - LEAD, W / 2, 260, c => repostIcon(c, 100), .35, 20);
+  tw(c, t, 12.2, 'ӨЗІНЕ', W / 2, 520, 210, 900, '#fff');
+  tw(c, t, 13.2, 'АЛЫП КЕТТІ', W / 2, 680, 170, 900, A);
+});
+
+// 9. и плюс, одан бөлек екіншісі (14.12 – 16.42)
+sfx(15.24, 'pop', .14);
+scene(14.12, 16.42, (c, t) => {
+  deco(c, t, { pl: [W / 2, 1500, 620, .9] });
+  [['anarbekov', 330, 14.2], ['baibek', 1590, 14.4]].forEach(([n, x, t0]) => { if (t > t0) cutout(c, `frames/players/${n}_c.png`, x, H + 30 + (1 - eio((t - t0) / .9)) * 160, 640, eo((t - t0) / .6), t > 15.2 ? .5 : .1); });
+  row(c, t, [[14.12, 'и'], [14.38, 'плюс,'], [14.68, 'одан'], [14.94, 'бөлек']], W / 2, 300, 64, 500);
+  tw(c, t, 15.24, '02', W / 2, 610, 300, 900, A, 'center', -8);
+  tw(c, t, 15.24, 'ЕКІНШІСІ', W / 2, 740, 110, 900, '#fff');
+});
+
+// 10. Alatau Fans, яры-яры болельщиктер (16.42 – 19.0)
+sfx(16.44, 'w_soft', .1); sfx(16.9, 'pop', .14);
+scene(16.42, 19.0, (c, t) => {
+  const fp = eo((t - 16.42) / .6);
+  for (let i = 0; i < 40; i++) { const x = i * 48, wv = Math.sin(i * .35 - t * 3) * 14 * fp; c.fillStyle = i % 2 ? '#ffd400' : '#111'; c.globalAlpha = .18 * fp; c.fillRect(x, 60 + wv, 49, 90); c.globalAlpha = 1; }
+  // по центру: эмблема, вокруг — 4 фото ультрасов, под ней строка ALATAU FANS
+  [['banner', 380, 430, -7, 0], ['almaty', 660, 470, 4, 1], ['stands', 1260, 470, -4, 2], ['night', 1540, 430, 7, 3]].forEach(([n, x, y, rot, i]) => {
+    const t0 = 16.55 + i * .22, p = eo((t - t0) / .5); if (p <= 0) return;
+    c.save(); c.globalAlpha = p * .92; c.translate(x, y + (1 - p) * 60 + Math.sin(t * 1.2 + i) * 5); c.rotate(rot * Math.PI / 180);
+    rr(c, -130, -168, 260, 336, 12); c.save(); c.clip(); cover(c, img(`frames/sq_${n}.jpg`), -130, -168, 260, 336); c.restore();
+    c.strokeStyle = AG + '.7)'; c.lineWidth = 2; glow(c, A, 12); c.stroke(); noGlow(c); c.restore();
+  });
+  logoCircle(c, t, 16.42, 'frames/logo_alatau.png', W / 2, 440, 150);
+  row(c, t, [[16.42, 'ALATAU', '#fff'], [16.9, 'FANS', A]], W / 2, 790, 140, 900);
+  row(c, t, [[17.54, 'ярый-ярый'], [18.2, 'болельщиктері', A]], W / 2, 870, 56, 700);
+});
+
+// 11. ультрастар өз парақшасына алып кетті (19.0 – 21.26)
+sfx(19.02, 'w_soft', .1); sfx(20.78, 'pop', .14);
+scene(19.0, 21.26, (c, t) => {
+  deco(c, t, { sl: [120, 940], seed: 7 });
+  rise(c, t, 19.05, 1450, 560, (c, p) => {
+    c.rotate(.05); rr(c, -190, -380, 380, 760, 46); c.fillStyle = '#06070c'; glow(c, AG + '.45)', 36); c.fill(); noGlow(c);
+    c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 3; c.stroke();
+    c.save(); rr(c, -170, -300, 340, 440, 10); c.clip(); cover(c, img('frames/sq_stands.jpg'), -170, -300, 340, 440); c.restore();
+    const lg = img('frames/logo_alatau.png'); if (ok(lg)) { c.save(); c.beginPath(); c.arc(-130, -335, 22, 0, 7); c.clip(); c.drawImage(lg, -152, -357, 44, 44); c.restore(); }
+    text(c, 'alataufans', -98, -326, 22, 700, '#fff');
+    line(c, -150, 200, 120, 200, 'rgba(255,255,255,.45)', 8); line(c, -150, 240, 40, 240, 'rgba(255,255,255,.28)', 8);
+    if (t > 20.74) { c.save(); c.translate(120, 300); const q = eo((t - 20.74) / .25); c.globalAlpha *= q; c.scale(.8 + .2 * q, .8 + .2 * q); repostIcon(c, 60, A); c.restore(); }
+  }, .6, 120);
+  tw(c, t, 19.0, 'УЛЬТРАСТАР', 120, 470, 150, 900, '#fff', 'left');
+  row(c, t, [[19.58, 'өзінің'], [20.26, 'парақшасына']], 126, 532, 58, 500, 'left');
+  tw(c, t, 20.78, 'АЛЫП КЕТТІ', 120, 662, 150, 900, A, 'left');
+});
+
+// 12. бұл видеода толықтай claude-пен (21.26 – 24.08)
+sfx(22.66, 'swish', .1); sfx(23.48, 'pop', .14);
+scene(21.26, 24.08, (c, t) => {
+  deco(c, t, { pl: [W / 2, 1560, 700, .8], mx: [1640, 110], seed: 9 });
+  row(c, t, [[21.26, 'бұл'], [22.24, 'видеода']], W / 2, 300, 64, 500);
+  tw(c, t, 22.66, 'ТОЛЫҚТАЙ', W / 2, 500, 190, 900, '#fff');
+  tw(c, t, 23.48, 'CLAUDE-ПЕН', W / 2, 660, 170, 900, A);
+});
+
+// 13. три карточки: сайт · автоворонка · монтаж (24.08 – 30.3)
+const CARDS = [{ t: 24.08, x: 160, n: 'САЙТ' }, { t: 25.62, x: 710, n: 'АВТОВОРОНКА' }, { t: 27.86, x: 1260, n: 'МОНТАЖ' }];
+CARDS.forEach(k => sfx(k.t, 'pop', .12)); [25.0, 27.1, 29.85].forEach(x => sfx(x, 'ding', .08));
+const SUBS = [[[24.08, 'қалай'], [24.38, 'сайт'], [24.7, 'жасау', A]],
+              [[25.62, 'автоворонкамен'], [26.46, 'қалай'], [26.68, 'ақша'], [26.95, 'табу'], [27.16, 'керек', A]],
+              [[28.48, 'услуганы'], [29.06, 'қалай'], [29.3, 'дұрыс'], [29.6, 'сату', A]]];
+scene(24.08, 30.3, (c, t) => {
+  const act = t > 27.86 - LEAD ? 2 : t > 25.62 - LEAD ? 1 : 0;
+  CARDS.forEach((k, i) => {
+    const p = eo((t - k.t + LEAD) / .4); if (p <= 0) return;
+    const x = k.x, y = 140 + (1 - p) * 50, w = 500, h = 560, on = i === act;
+    c.save(); c.globalAlpha = p * (on ? 1 : .45);
+    rr(c, x, y, w, h, 24); c.fillStyle = 'rgba(10,12,24,.94)'; c.fill(); c.strokeStyle = on ? A : 'rgba(255,255,255,.3)'; c.lineWidth = 2; if (on) glow(c, A, 20); c.stroke(); noGlow(c);
+    text(c, '0' + (i + 1), x + 30, y + 74, 64, 900, on ? A : 'rgba(255,255,255,.55)', 'left', on ? 18 : 0);
+    const lt = t - k.t;
+    if (i === 0) {   // простой значок «страница», без записи сайта
+      rr(c, x + 90, y + 120, 320, 230, 14); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
+      line(c, x + 90, y + 160, x + 410, y + 160, 'rgba(255,255,255,.5)', 2);
+      const q = eo(lt / .8); line(c, x + 120, y + 205, x + 120 + 200 * q, y + 205, '#fff', 12); line(c, x + 120, y + 245, x + 120 + 150 * q, y + 245, 'rgba(255,255,255,.4)', 7);
+      rr(c, x + 120, y + 285, 120 * q, 40, 20); c.fillStyle = A; glow(c, A, 16); c.fill(); noGlow(c);
+    } else if (i === 1) {
+      [[40, 420], [90, 320], [140, 220]].forEach((l, j) => { const yy = y + 120 + j * 82; c.beginPath(); c.moveTo(x + l[0] + 30, yy); c.lineTo(x + w - l[0] - 30, yy); c.lineTo(x + w - l[0] - 70, yy + 68); c.lineTo(x + l[0] + 70, yy + 68); c.closePath();
+        c.strokeStyle = j === 2 ? A : '#fff'; c.lineWidth = 3; if (j === 2) glow(c, A, 14); c.stroke(); noGlow(c); });
+      for (let d = 0; d < 8; d++) { const ph = (lt * .7 + d / 8) % 1; orb(c, x + w / 2 + (rnd(d) - .5) * (1 - ph) * 300, y + 110 + ph * 250, 4, 1 - ph * .3); }
+    } else {
+      // значок монтажа: кадр с кнопкой play + дорожки таймлайна и бегущая линия
+      rr(c, x + 110, y + 110, 280, 160, 14); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
+      c.beginPath(); c.moveTo(x + 232, y + 158); c.lineTo(x + 280, y + 190); c.lineTo(x + 232, y + 222); c.closePath(); c.fillStyle = A; glow(c, A, 16); c.fill(); noGlow(c);
+      [[0, 60, 150], [1, 30, 110], [2, 120, 170]].forEach(([j, a, l]) => { rr(c, x + 110 + a, y + 300 + j * 30, l, 18, 6); c.fillStyle = j === 1 ? AG + '.8)' : 'rgba(255,255,255,.35)'; c.fill(); });
+      const ph = x + 110 + ((lt * .35) % 1) * 280; line(c, ph, y + 292, ph, y + 396, A, 3, 10);
+    }
+    text(c, k.n, x + w / 2, y + 490, k.n.length > 8 ? 50 : 60, 900, '#fff', 'center', 0, -1);
+    c.restore();
+  });
+  row(c, t, SUBS[act], W / 2, 860, 74, 900, 'center', '#fff');
+});
+
+// 14. сол жайлы — видеоны соңына дейін қараңыздар (30.3 – конец)
+sfx(31.88, 'pop', .14);
+scene(30.3, 99, (c, t) => {
+  // настоящее видео Нұрсерік на весь кадр (как в основном ролике), снизу текст
+  const fi = cl(Math.round((SRC_OF(t) - 32.6) * 30) + 1, 1, 75);
+  cover(c, img(`frames/ut_endp/f${String(fi).padStart(5, '0')}.png`), 0, 0, W, H);
+  // к последнему кадру текст и затемнение плавно уходят — склейка с основным видео незаметна
+  const ta = 1 - eio((t - 32.16) / .3); if (ta <= 0) return;
+  c.save(); c.globalAlpha *= ta; if (ta < 1) c.filter = `blur(${(1 - ta) * 14}px)`;
+  const g = c.createLinearGradient(0, H * .52, 0, H); g.addColorStop(0, 'rgba(4,5,10,0)'); g.addColorStop(1, 'rgba(4,5,10,.82)'); c.fillStyle = g; c.fillRect(0, H * .52, W, H * .48);
+  row(c, t, [[30.3, 'сол'], [30.4, 'жайлы'], [31.14, 'видеоны'], [31.44, 'соңына'], [31.6, 'дейін']], W / 2, 856, 54, 700, 'center', '#fff');
+  tw(c, t, 31.88, 'ҚАРАҢЫЗДАР', W / 2, 990, 130, 900, A);
+  c.restore();
+}, { still: true });
+
+// ================== КОМПОНОВКА ==================
+function draw(t) {
+  X.setTransform(K, 0, 0, K, 0, 0); background(X, t);
+  const sc = SC.find(q => t >= q.a && t < q.b) || SC[SC.length - 1], nx = SC[SC.indexOf(sc) + 1];
+  O.setTransform(1, 0, 0, 1, 0, 0); O.clearRect(0, 0, W * K, H * K); O.setTransform(K, 0, 0, K, 0, 0);
+  const u = t - sc.a, left = sc.b - t, z = sc.still ? 1 : 1 + (t - (sc.ca ?? sc.a)) * .01, dr = sc.still ? 0 : 1;
+  O.save(); O.translate(W / 2, H / 2); O.scale(z, z); O.translate(-W / 2 + Math.sin(t * .7) * 5 * dr, -H / 2 + Math.cos(t * .6) * 3 * dr);
+  sc.f(O, t); O.restore();
+  X.save(); X.setTransform(1, 0, 0, 1, 0, 0);
+  if (left < .18 && nx && !nx.cont) { const q = eio(1 - left / .18); X.globalAlpha = 1 - q * .9; X.filter = `blur(${q * 20}px)`; }
+  if (u < .2 && sc !== SC[0] && !sc.cont) { const q = eio(u / .2); X.globalAlpha = q; X.filter = `blur(${(1 - q) * 20}px)`; }
+  X.drawImage(oc, 0, 0); X.restore();
+  X.setTransform(K, 0, 0, K, 0, 0);
+  const seed = Math.round(t * FPS); X.fillStyle = 'rgba(255,255,255,.02)';
+  if (!sc.still) for (let i = 0; i < 400; i++) X.fillRect(rnd(seed + i) * W, rnd(seed * 2 + i) * H, 2, 2);
+}
+window.render = async t => { draw(t); if (pend.length) { await Promise.all(pend.splice(0)); draw(t); } };
+document.fonts.load('900 100px G'); document.fonts.load('700 100px G'); document.fonts.load('500 100px G');
+</script></body></html>
