@@ -1,0 +1,482 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- PROXIMA · YouTube Glow — движок графики из обучения Нұрсерік (PROXIMA, курс «Монтаж с Claude»).
+     Одна страница = вся графика ролика. Время везде — секунды ИСХОДНОГО видео (media/source.mp4).
+     Страница прозрачная: при рендере под неё кладётся кадр спикера (build.py делает это сам).
+     Что менять: сцены — в engine/timeline.js (этот файл не трогать, кроме NICK/ICON). Элементы — reference/элементы.md.
+     Таймлайн оставлен как ПРИМЕР — реальный ролик Нұрсерік «Claude-пен қалай ақша табамыз» (14:30). Сотрите его и напишите свой. -->
+<style>
+@font-face{font-family:G;src:url(../a/fonts/Gotham\ Black.ttf),url(../a/fonts/Inter.ttf);font-weight:900}
+@font-face{font-family:G;src:url(../a/fonts/Gotham\ Bold.ttf),url(../a/fonts/Inter.ttf);font-weight:700}
+@font-face{font-family:G;src:url(../a/fonts/Gotham\ Medium.ttf),url(../a/fonts/Inter.ttf);font-weight:500}
+@font-face{font-family:G;src:url(../a/fonts/Gotham\ Book.ttf),url(../a/fonts/Inter.ttf);font-weight:400}
+html,body{margin:0;background:transparent;overflow:hidden;width:1920px;height:1080px}
+canvas{display:block;width:1920px;height:1080px}
+</style></head>
+<body><canvas id="cv" width="3840" height="2160"></canvas>
+<script>
+const W = 1920, H = 1080, FPS = 30, K = location.hash.includes('hd') ? 1 : 2;   // #hd — Full HD (быстрее)
+const A = '#3d7dff', AG = 'rgba(61,125,255,', AL = '#9cc0ff', CLAUDE = '#D97757';
+const NICK = '@nur_serikk', ICON = 'frames/proxima_cut.png';   // ← АВТОР: свой ник и круглая иконка (PNG с прозрачностью)
+const SFX = window.SFX = [];
+const sfx = (t, n, v = .12) => SFX.push([+t.toFixed(3), n, v]);
+const cv = document.getElementById('cv'); cv.width = W * K; cv.height = H * K; const X = cv.getContext('2d');
+const oc = document.createElement('canvas'); oc.width = W * K; oc.height = H * K; const O = oc.getContext('2d');
+const mc = document.createElement('canvas'); mc.width = W * K; mc.height = H * K; const M = mc.getContext('2d');
+
+// ---------- утилиты ----------
+const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const eo = x => 1 - Math.pow(1 - cl(x), 3);
+const eio = x => { x = cl(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const lerp = (a, b, p) => a + (b - a) * p;
+const rnd = i => { const v = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); };
+const F = (w, z) => `${w} ${z}px G`;
+const pad = i => String(i).padStart(5, '0');
+function glow(c, col, b) { c.shadowColor = col; c.shadowBlur = b * K; }
+function noGlow(c) { c.shadowBlur = 0; c.shadowOffsetY = 0; }
+function mw(c, s, size, w = 700, ls = 0) { c.font = F(w, size); c.letterSpacing = ls + 'px'; const v = c.measureText(s).width; c.letterSpacing = '0px'; return v; }
+function text(c, s, x, y, size, w = 700, col = '#fff', align = 'left', g = 0, ls = 0) {
+  c.font = F(w, size); c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillStyle = col; c.letterSpacing = ls + 'px';
+  if (g) glow(c, col === '#fff' ? 'rgba(255,255,255,.5)' : col, g);
+  c.fillText(s, x, y); noGlow(c); c.letterSpacing = '0px';
+}
+function line(c, x1, y1, x2, y2, col, w = 2, g = 0) { c.strokeStyle = col; c.lineWidth = w; if (g) glow(c, col, g); c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); noGlow(c); }
+function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
+const LEAD = .03;
+// базовое появление Higgsfield: прозрачность + размытие 8→0 + подъём, ease-out
+function ap(c, t, t0, fn, dur = .18, dy = 14, bl = 8) {
+  const p = eo((t - t0 + LEAD) / dur); if (p <= 0) return 0;
+  c.save(); c.globalAlpha *= p; if (p < 1 && bl) c.filter = `blur(${(1 - p) * bl * K}px)`; c.translate(0, (1 - p) * dy); fn(c, p); c.restore(); return p;
+}
+// слово/строка из размытия
+const word = (c, t, t0, s, x, y, size, w = 700, col = '#fff', align = 'left', ls = 0, g = 0) =>
+  ap(c, t, t0, c => text(c, s, x, y, size, w, col, align, g || (col === A ? 18 : 0), ls));
+const IMG = {}, pend = [];
+function img(src) { let im = IMG[src]; if (!im) { im = IMG[src] = new Image(); im.src = src; pend.push(im.decode().catch(() => {})); } return im; }
+const ok = im => im && im.complete && im.naturalWidth > 0;
+function srcRect(im, w, h, fy = .5) {   // кадр «cover» под w×h
+  const iw = im.naturalWidth, ih = im.naturalHeight, r = Math.max(w / iw, h / ih), sw = w / r, sh = h / r;
+  return [(iw - sw) / 2, (ih - sh) * fy, sw, sh];
+}
+function cover(c, im, x, y, w, h, fy = .5) { if (!ok(im)) return; const [sx, sy, sw, sh] = srcRect(im, w, h, fy); c.drawImage(im, sx, sy, sw, sh, x, y, w, h); }
+// кадры клипов: frames/<папка>/f00001.jpg …, по кругу
+const NF = {};
+function fr(dir, n, u, loop = true) { const i = loop ? ((Math.floor(u * 30) % n) + n) % n : cl(Math.floor(u * 30), 0, n - 1); return img(`frames/${dir}/f${pad(i + 1)}.jpg`); }
+const BRN = { '04_proxima': 174, '31_career': 81, '32_match': 150, '05_fans': 147, '06_kairat_site': 414, '07_kairat_view': 291, '08_phone_reel': 102,
+  '09_ticket': 228, '10_player': 288, '11_kino_reel': 75, '12_kinopark': 657, '13_kino_phone': 198, '20_brew_video': 537, '21_real_counter': 150,
+  '22_laptop_site': 132, '23_walk_in': 213, '24_barista': 252, '25_brew_menu': 609, '26_reel_views': 216, '27_course': 225, '28_my_reels': 144,
+  '29_skills': 360, '30_sites_mix': 240 };
+const BR2 = new Set(['06_kairat_site', '07_kairat_view', '09_ticket', '10_player', '12_kinopark', '20_brew_video', '25_brew_menu', '30_sites_mix']);   // сняты кодом с сайтов
+const br = (name, u, loop = true) => fr((BR2.has(name) ? 'br2/' : 'br/') + name, BRN[name], u, loop);
+
+// ---------- фон полноэкранных вставок: почти чёрный, огромные размытые пятна плывут ----------
+function blobs(c, t, a = 1) {
+  c.save(); c.globalAlpha *= a; c.fillStyle = '#040508'; c.fillRect(0, 0, W, H);
+  const B = [[.22, .3, 700, '18,52,120'], [.8, .25, 650, '70,16,34'], [.6, .85, 760, '22,30,46'], [.1, .9, 560, '14,40,90'], [.95, .7, 520, '40,12,30']];
+  B.forEach(([x, y, r, col], i) => {
+    const cx = (x + .06 * Math.sin(t * .23 + i * 2)) * W, cy = (y + .07 * Math.cos(t * .19 + i)) * H, rr_ = r * (1 + .08 * Math.sin(t * .3 + i));
+    const g = c.createRadialGradient(cx, cy, 0, cx, cy, rr_); g.addColorStop(0, `rgba(${col},.85)`); g.addColorStop(1, `rgba(${col},0)`);
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+  });
+  const v = c.createRadialGradient(W / 2, H / 2, 300, W / 2, H / 2, 1100); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.75)'); c.fillStyle = v; c.fillRect(0, 0, W, H);
+  const s = Math.floor(t * 30); c.fillStyle = 'rgba(255,255,255,.035)';
+  for (let i = 0; i < 500; i++) c.fillRect(rnd(s + i) * W, rnd(s * 3 + i) * H, 1.5, 1.5);
+  c.restore();
+}
+// матовое стекло: размытая штора за плашкой (камера неподвижна, фон тот же)
+let GL = null;
+function glassBg() {
+  if (GL) return GL; const im = img('frames/ut_bg.jpg'); if (!ok(im)) return null;
+  GL = document.createElement('canvas'); GL.width = W; GL.height = H; const g = GL.getContext('2d'); g.filter = 'blur(22px)'; g.drawImage(im, 0, 0, W, H); return GL;
+}
+function glass(c, x, y, w, h, r = 14, line_ = true) {
+  c.save(); rr(c, x, y, w, h, r); c.clip(); const g = glassBg(); if (g) c.drawImage(g, x, y, w, h, x, y, w, h);
+  c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(x, y, w, h);
+  const hl = c.createLinearGradient(0, y, 0, y + h * .5); hl.addColorStop(0, 'rgba(255,255,255,.14)'); hl.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = hl; c.fillRect(x, y, w, h * .5);
+  c.restore(); rr(c, x, y, w, h, r); c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.2; c.stroke();
+  if (line_) { line(c, x + r, y + h - 1, x + w - r, y + h - 1, A, 2.5, 12); }
+}
+function darkGlass(c, x, y, w, h, r = 14) {
+  c.save(); rr(c, x, y, w, h, r); c.clip(); const g = glassBg(); if (g) c.drawImage(g, x, y, w, h, x, y, w, h);
+  c.fillStyle = 'rgba(14,16,22,.62)'; c.fillRect(x, y, w, h); c.restore();
+  rr(c, x, y, w, h, r); c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 1.2; c.stroke();
+}
+// 4-лучевая звёздочка
+function star4(c, x, y, r, col = A, rot = 0) {
+  c.save(); c.translate(x, y); c.rotate(rot); c.beginPath();
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; c.quadraticCurveTo(Math.cos(a + Math.PI / 4) * r * .18, Math.sin(a + Math.PI / 4) * r * .18, Math.cos(a + Math.PI / 2) * r, Math.sin(a + Math.PI / 2) * r); }
+  c.closePath(); c.moveTo(0, -r);
+  c.fillStyle = col; glow(c, col, 12); c.fill(); noGlow(c); c.restore();
+}
+function star4b(c, x, y, r, col = A, rot = 0) {   // аккуратная форма
+  c.save(); c.translate(x, y); c.rotate(rot); c.beginPath(); c.moveTo(0, -r);
+  [[0, -r, r, 0], [r, 0, 0, r], [0, r, -r, 0], [-r, 0, 0, -r]].forEach(([ax, ay, bx, by]) => c.quadraticCurveTo(0, 0, bx, by));
+  c.closePath(); c.fillStyle = col; glow(c, col, 14); c.fill(); noGlow(c); c.restore();
+}
+// значок Claude
+function claudeStar(c, x, y, r, rot = 0) {
+  c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = CLAUDE;
+  for (let i = 0; i < 12; i++) { c.save(); c.rotate(i * Math.PI / 6); rr(c, -r * .09, -r, r * .18, r * .82, r * .09); c.fill(); c.restore(); }
+  c.restore();
+}
+function arrow(c, x1, y1, x2, y2, col = A, w = 3, hd = 12) {
+  line(c, x1, y1, x2, y2, col, w, 8); const a = Math.atan2(y2 - y1, x2 - x1);
+  c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - hd * Math.cos(a - .5), y2 - hd * Math.sin(a - .5)); c.moveTo(x2, y2); c.lineTo(x2 - hd * Math.cos(a + .5), y2 - hd * Math.sin(a + .5));
+  c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.stroke(); c.lineCap = 'butt';
+}
+// ---------- карточка в 3D: край к спикеру уходит вглубь (рисуем полосками) ----------
+// side 'L' — карточка слева (правый край вглубь), 'R' — справа (левый край вглубь), k — насколько дальний край меньше
+function quad(c, x, y, w, h, k, side, r = 14) {
+  const hl = side === 'R' ? h * (1 - k) : h, hr = side === 'L' ? h * (1 - k) : h;
+  const p = [[x, y + (h - hl) / 2], [x + w, y + (h - hr) / 2], [x + w, y + (h + hr) / 2], [x, y + (h + hl) / 2]];
+  c.beginPath(); c.moveTo((p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2);
+  for (let i = 1; i <= 4; i++) { const a = p[i % 4], b = p[(i + 1) % 4]; c.arcTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, r); }
+  c.closePath();
+}
+function card3d(c, im, x, y, w, h, k, side, fy = .5, r = 14) {
+  c.save(); quad(c, x, y, w, h, k, side, r); c.fillStyle = '#000'; c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 40 * K; c.shadowOffsetY = 18 * K; c.fill(); noGlow(c); c.clip();
+  if (ok(im)) {
+    const [sx, sy, sw, sh] = srcRect(im, w, h, fy), N = 40;
+    for (let i = 0; i < N; i++) {
+      const u = i / N, uu = (i + .5) / N, kk = side === 'L' ? k * uu : side === 'R' ? k * (1 - uu) : 0, hh = h * (1 - kk);
+      c.drawImage(im, sx + sw * u, sy, sw / N + .5, sh, x + w * u, y + (h - hh) / 2, w / N + .8, hh);
+    }
+  }
+  c.restore(); quad(c, x, y, w, h, k, side, r); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.2; c.stroke();
+}
+// наклон в 3D для всего, что нарисует fn (карточка + подпись вместе): плоско в tc → полосками в tc2 → на c одним слоем
+// side 'L' — правый край вглубь, 'R' — левый; k — насколько дальний край меньше; cy — центр по высоте
+const tc = document.createElement('canvas'); tc.width = W * K; tc.height = H * K; const TC = tc.getContext('2d');
+const tc2 = document.createElement('canvas'); tc2.width = W * K; tc2.height = H * K; const TC2 = tc2.getContext('2d');
+function warp(c, x0, x1, cy, k, side, fn) {
+  TC.setTransform(1, 0, 0, 1, 0, 0); TC.clearRect(0, 0, W * K, H * K); TC.setTransform(K, 0, 0, K, 0, 0); fn(TC);
+  TC2.setTransform(1, 0, 0, 1, 0, 0); TC2.clearRect(0, 0, W * K, H * K);
+  x0 = Math.max(0, x0); x1 = Math.min(W, x1); const N = 64, w = x1 - x0;
+  for (let i = 0; i < N; i++) {
+    const u = i / N, uu = (i + .5) / N, kk = side === 'L' ? k * uu : k * (1 - uu), s = 1 - kk, sx = x0 + w * u, sw = w / N;
+    TC2.drawImage(tc, sx * K, 0, sw * K, H * K, sx * K, (cy - cy * s) * K, sw * K + 1, H * s * K);
+  }
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(tc2, 0, 0); c.restore();
+}
+const flt = (t, s = 0) => [Math.sin(t * 2.1 + s) * 3, Math.cos(t * 1.7 + s) * 2.5];   // медленное плавание 2–4 px
+
+// ================== СЦЕНЫ ==================
+const SC = [];
+// hard — полноэкранная вставка: вход и выход склейкой (без затухания). Иначе в конце 210 мс уход вверх с размытием.
+const scene = (a, b, f, o = {}) => SC.push({ a, b, f, z: 1, ...o });
+
+// --- 2. Плашка автора: звезда Proxima слева внизу, пилюля @nur_serikk справа внизу
+function AUTHOR(s, e) {
+  sfx(s + .1, 'dig1', .1); sfx(s + .45, 'tick', .08);
+  scene(s, e, (c, t) => {
+    const u = t - s;
+    // точка → искры → квадрат-иконка с перелётом
+    const x = 60, y = 930, S = 100;
+    if (u < .3) { c.save(); c.globalAlpha = eo(u / .08); c.fillStyle = A; glow(c, A, 16); c.beginPath(); c.arc(x + S / 2, y + S / 2, 7, 0, 7); c.fill(); noGlow(c); c.restore(); }
+    if (u > .08 && u < .4) for (let i = 0; i < 6; i++) { const a = i * 1.05 + .3, d = eo((u - .08) / .25) * 70, al = 1 - cl((u - .2) / .2); c.save(); c.globalAlpha = al; c.fillStyle = AL; c.beginPath(); c.arc(x + S / 2 + Math.cos(a) * d, y + S / 2 + Math.sin(a) * d, 3, 0, 7); c.fill(); c.restore(); }
+    const q = cl((u - .3) / .1), sc_ = q < 1 ? q * 1.1 : 1.1 - .1 * eo((u - .4) / .12);
+    if (q > 0) { c.save(); c.translate(x + S / 2, y + S / 2); c.scale(sc_, sc_);
+      const im = img(ICON); if (ok(im)) { glow(c, 'rgba(255,60,60,.6)', 18); c.drawImage(im, -52, -52, 104, 104); noGlow(c); }
+      c.restore(); }
+    // пилюля растёт из точки вширь, ник печатается
+    const pw = 300, ph = 60, px = W - 60 - pw, py = 950, g = eo((u - .12) / .21);
+    if (g > 0) { const ww = lerp(ph, pw, g); c.save(); rr(c, px + pw - ww, py, ww, ph, ph / 2); c.fillStyle = A; glow(c, A, 22); c.fill(); noGlow(c); c.restore();
+      const nick = NICK, n = Math.floor(nick.length * cl((u - .42) / .25)); text(c, nick.slice(0, n), px + pw / 2, py + 40, 26, 700, '#fff', 'center', 0, 1); }
+  });
+}
+// --- 7з. Нижняя плашка: подпись по словам + пилюля с цифрами частями (на груди, по центру)
+function LOWER(s, e, cap, parts, y = 850) {
+  parts.forEach(([t0]) => sfx(t0, 'tick', .1));
+  scene(s, e, (c, t) => {
+    const cw = cap.map(([, w]) => mw(c, w, 26, 700, 2)), sp = 12, tot = cw.reduce((a, b) => a + b, 0) + sp * (cap.length - 1);
+    let x = W / 2 - tot / 2; cap.forEach(([t0, w], i) => { word(c, t, t0, w, x, y, 26, 700, '#fff', 'left', 2); x += cw[i] + sp; });
+    const pws = parts.map(([, s_, k]) => mw(c, s_, k === 's' ? 30 : 52, 900)), gap = 18, ptot = pws.reduce((a, b) => a + b, 0) + gap * (parts.length - 1) + 64;
+    const g = eo((t - parts[0][0] + .12) / .17); if (g <= 0) return;
+    const ww = ptot * g, py = y + 26;
+    darkGlass(c, W / 2 - ww / 2, py, ww, 84, 16);
+    let px = W / 2 - ptot / 2 + 32;
+    parts.forEach(([t0, s_, k], i) => { const sm = k === 's'; word(c, t, t0, s_, px, py + (sm ? 54 : 62), sm ? 30 : 52, sm ? 700 : 900, sm ? '#fff' : A, 'left', 0, sm ? 0 : 20); px += pws[i] + gap; });
+  });
+}
+// --- 7б. Глава: тёмные пятна, заголовок тусклый → полоса света слева направо, индикатор глав
+function CHAPTER(s, n, title, idx) {
+  const e = s + 2.3; sfx(s + .2, 'tick', .07); sfx(s + .4, 'hit', .14);
+  scene(s, e, (c, t) => {
+    blobs(c, t);
+    const u = t - s, str = n + '  ' + title, size = 120, tw_ = mw(c, str, size, 900, 4), x0 = W / 2 - tw_ / 2, y = 560;
+    text(c, str, W / 2, y, size, 900, 'rgba(255,255,255,.22)', 'center', 0, 4);
+    const bx = lerp(x0 - 80, x0 + tw_ + 160, eio((u - .4) / .6)), band = 140;
+    // позади полосы — белые буквы с ореолом
+    c.save(); c.beginPath(); c.rect(0, 0, Math.max(0, bx - band), H); c.clip(); text(c, str, W / 2, y, size, 900, '#fff', 'center', u < 1.2 ? 16 : 8, 4); c.restore();
+    // сама полоса: передний край синий, центр белый, задний холодный
+    if (u > .4 && u < 1.25) { c.save(); c.beginPath(); c.rect(bx - band, 0, band, H); c.clip();
+      const g = c.createLinearGradient(bx - band, 0, bx, 0); g.addColorStop(0, '#cfe3ff'); g.addColorStop(.5, '#ffffff'); g.addColorStop(1, A);
+      c.font = F(900, size); c.letterSpacing = '4px'; c.textAlign = 'center'; c.fillStyle = g; glow(c, AL, 40); c.fillText(str, W / 2, y); noGlow(c); c.letterSpacing = '0px'; c.restore(); }
+    // индикатор: активная синяя таблетка, остальные точки — лесенкой
+    for (let i = 0; i < 4; i++) {
+      const p = eo((u - .25 - i * .085) / .15); if (p <= 0) continue; const cx = W / 2 - 66 + i * 44, cy = 660;
+      c.save(); c.globalAlpha = p;
+      if (i === idx) { rr(c, cx - 18, cy - 5, 36, 10, 5); c.fillStyle = A; glow(c, A, 14); c.fill(); noGlow(c); }
+      else { c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(cx, cy, 4, 0, 7); c.fill(); }
+      c.restore();
+    }
+  }, { hard: 1, z: 3 });
+}
+// --- 7в. Переключатель боль → решение, над спикером по центру сверху
+function TOGGLE(s, e, tOn, pain, sol, t0 = s) {
+  sfx(t0 + .05, 'tick', .07); sfx(tOn, 'click', .12);
+  scene(s, e, (c, t) => {
+    const q = eo((t - tOn) / .18), y = 985, size = 40;   // внизу: сверху закрывал голову
+    const w1 = mw(c, pain, size, 900, 1), w2 = mw(c, sol, size, 900, 1), wt = 84 + 22 + Math.max(w1, w2), x = W / 2 - wt / 2;
+    ap(c, t, t0, c => {
+      rr(c, x, y - 22, 84, 44, 22); c.fillStyle = q > 0 ? `rgba(61,125,255,${q})` : 'rgba(255,255,255,.14)'; if (q > .5) glow(c, A, 20); c.fill(); noGlow(c);
+      rr(c, x, y - 22, 84, 44, 22); c.strokeStyle = 'rgba(255,255,255,.25)'; c.lineWidth = 1.2; c.stroke();
+      c.fillStyle = '#fff'; glow(c, 'rgba(0,0,0,.4)', 6); c.beginPath(); c.arc(x + 22 + 40 * q, y, 17, 0, 7); c.fill(); noGlow(c);
+    }, .125, 0, 6);
+    const tx = x + 106;
+    if (t < tOn + .12) { const o = 1 - cl((t - tOn) / .12); c.save(); c.globalAlpha = o; c.translate(0, -8 * (1 - o)); word(c, t, t0 + .08, pain, tx, y + 14, size, 900, 'rgba(255,255,255,.75)', 'left', 1); c.restore(); }
+    if (t > tOn) { const o = eo((t - tOn) / .2); c.save(); c.globalAlpha = o; if (o < 1) c.filter = `blur(${(1 - o) * 8 * K}px)`; c.translate(0, 8 * (1 - o)); text(c, sol, tx, y + 14, size, 900, A, 'left', 22, 1); text(c, sol, tx, y + 14, size, 900, '#e0ebff', 'left', 0, 1); c.restore(); }
+  });
+}
+// --- 7е. Шаги: заголовок + стеклянные карточки, синяя линия с точкой между ними. items [t, '01 · СЛОВО', 'текст', grey?]
+function STEPS(s, e, title, items, side = 'L', opt = {}) {
+  items.forEach(([t0]) => sfx(t0, 'tick', .08));
+  scene(s, e, (c, t) => {
+    const x0 = side === 'L' ? 60 : W - 130 - 360 - (items.length - 1) * 16, top = opt.top || 110, ch = 88, gap = 34;
+    if (title) word(c, t, s + .05, title, x0, top, 30, 900, opt.grey ? 'rgba(255,255,255,.6)' : A, 'left', 3, opt.grey ? 0 : 16);
+    items.forEach(([t0, lab, txt, st], i) => {
+      const y = top + 26 + i * (ch + gap), x = x0 + i * 16, cur = st === 'cur', grey = opt.grey || st === 'old';
+      if (i) { const p = eo((t - t0 + .3) / .2); if (p > 0) { const ly1 = y - gap + 4, ly2 = ly1 + (gap - 8) * p, lx = x + 22; line(c, lx, ly1, lx, ly2, grey ? 'rgba(255,255,255,.35)' : A, 2, grey ? 0 : 8); c.fillStyle = grey ? '#bbb' : AL; c.beginPath(); c.arc(lx, ly2, 3.5, 0, 7); c.fill(); } }
+      ap(c, t, t0, c => {
+        darkGlass(c, x, y, 360, ch, 14);
+        if (cur) { rr(c, x, y, 360, ch, 14); c.strokeStyle = A; c.lineWidth = 2; glow(c, A, 16); c.stroke(); noGlow(c); }
+        const [num, wd] = lab.split(' · ');
+        text(c, num, x + 22, y + 32, 16, 900, grey ? 'rgba(255,255,255,.55)' : A, 'left', 0, 2);
+        text(c, '· ' + wd, x + 22 + mw(c, num, 16, 900, 2) + 6, y + 32, 16, 700, 'rgba(255,255,255,.55)', 'left', 0, 2);
+        text(c, txt, x + 22, y + 70, Math.min(30, 30 * 316 / mw(c, txt, 30, 900)), 900, grey ? 'rgba(255,255,255,.7)' : '#fff');
+      }, .125, 14, 8);
+    });
+  });
+}
+// --- 3.2. Подпись + слова-перечисления (остаются в строке до конца плана)
+function WORDS(s, e, cap, words, side = 'L', y = 120, opt = {}) {
+  words.forEach(([t0]) => sfx(t0, 'tick', .06));
+  scene(s, e, (c, t) => {
+    // всё в одну строку одним размером: ПОДПИСЬ + слова; не шире maxw (размер уменьшается сам)
+    const maxw = opt.maxw || 620, sp = 12; let size = 28;   // 620 — не доходит до головы
+    const items = (cap ? [[opt.capT ?? s + .05, cap, 'c']] : []).concat(words);
+    const widthAt = z => items.reduce((a, [, w, k]) => a + mw(c, w, z, k === 'c' ? 900 : 700, k === 'c' ? 2 : 1) + sp, -sp);
+    while (size > 18 && widthAt(size) > maxw) size -= 1;
+    const tot = widthAt(size); let x = side === 'L' ? 70 : W - 70 - tot;
+    items.forEach(([t0, w, k]) => {
+      const cp = k === 'c', ww = mw(c, w, size, cp ? 900 : 700, cp ? 2 : 1), xx = x;
+      const col = cp ? '#fff' : k === 'a' ? A : k === 'x' ? 'rgba(255,255,255,.45)' : 'rgba(255,255,255,.9)';
+      ap(c, t, t0, c => { text(c, w, xx, y, size, cp ? 900 : 700, col, 'left', k === 'a' ? 14 : 0, cp ? 2 : 1); if (k === 'x') { const p = eo((t - t0 - .25) / .2); line(c, xx - 3, y - size * .33, xx - 3 + (ww + 6) * p, y - size * .33, A, 3, 8); } }, .17, 8, 8);
+      x += ww + sp;
+    });
+  });
+}
+// --- 3.1. Подпись по словам + огромная цифра (в пустой стене сверху)
+function BIGNUM(s, e, cap, tn, num, side = 'L') {
+  sfx(tn, 'tick', .1);
+  scene(s, e, (c, t) => {
+    const x = side === 'L' ? 90 : W - 90, al = side === 'L' ? 'left' : 'right';
+    let cx = 0; cap.forEach(([t0, w]) => { const ww = mw(c, w, 28, 700, 1); word(c, t, t0, w, side === 'L' ? x + cx : x - (cap.reduce((a, [, q]) => a + mw(c, q, 28, 700, 1) + 10, -10)) + cx, 170, 28, 700, '#fff', 'left', 1); cx += ww + 10; });
+    const p = eo((t - tn + LEAD) / .35); if (p <= 0) return;
+    c.save(); c.globalAlpha = .7 + .3 * p; if (p < 1) c.filter = `blur(${(1 - p) * 6 * K}px)`; c.translate(0, 21 * (1 - p));
+    text(c, num, x, 290, 110, 900, A, al, 24, -2); text(c, num, x, 290, 110, 900, '#e6eeff', al, 0, -2); c.restore();
+  });
+}
+// --- карточка у спикера (4.1/4.2): выезд от края, разворот 35°→14°, потом плавает. src(t) → картинка
+function SIDECARD(s, e, src, side, opt = {}) {
+  sfx(s + .02, 'w_soft', .1); if (opt.cap) sfx(s + .15, 'pop', .08);
+  scene(s, e, (c, t) => {
+    // карточка и плашка под ней наклоняются вместе (одна перспектива); opt.ar — пропорции фото целиком (число или функция от t)
+    const u = t - s, p = eo(u / .45), vert = opt.vert, h = opt.h ?? (vert ? 391 : 236);
+    const ar = typeof opt.ar === 'function' ? opt.ar(t) : opt.ar, w = ar ? Math.round(h * ar) : (vert ? 220 : 420);
+    const x0 = side === 'L' ? (opt.x ?? 70) : W - (opt.x ?? 70) - w, y0 = opt.y ?? (vert ? 120 : 190);
+    const [fx, fy] = flt(t, s), k = lerp(.32, .13, p), dx = (side === 'L' ? -160 : 160) * (1 - p);
+    const q = opt.cap ? eo((u - .12) / .3) : 0, ch = 56, cw = opt.cap ? Math.max(w, mw(c, opt.cap, 22, 900, 2) + 80) : w;
+    const x = x0 + dx + fx, y = y0 + fy, bx0 = side === 'L' ? x : x + w - cw;
+    c.save(); c.globalAlpha = p; if (p < 1) c.filter = `blur(${(1 - p) * 10 * K}px)`;
+    warp(c, bx0 - 50, bx0 + cw + 50, y + (h + (opt.cap ? 22 + ch : 0)) / 2, k, side, c2 => {
+      c2.save(); rr(c2, x, y, w, h, 14); c2.fillStyle = '#000'; c2.shadowColor = 'rgba(0,0,0,.55)'; c2.shadowBlur = 40 * K; c2.shadowOffsetY = 18 * K; c2.fill(); noGlow(c2); c2.clip();
+      cover(c2, src(t), x, y, w, h, opt.fy ?? .5); c2.restore();
+      rr(c2, x, y, w, h, 14); c2.strokeStyle = 'rgba(255,255,255,.35)'; c2.lineWidth = 1.2; c2.stroke();
+      if (q > 0) {   // стеклянная плашка под карточкой: звёздочка + капс
+        const cx = bx0, cy = y + h + 22; c2.save(); c2.globalAlpha = q; c2.translate(cx + cw / 2, cy + ch / 2); c2.scale(1 + .06 * (1 - q), 1); c2.translate(-cx - cw / 2, -cy - ch / 2);
+        glass(c2, cx, cy, cw, ch, 14); const sp = eo((u - .2) / .18); star4b(c2, cx + 30, cy + ch / 2, 11 * (sp < 1 ? sp * 1.2 : 1), A, t * .5);
+        text(c2, opt.cap, cx + 54, cy + 36, 22, 900, '#fff', 'left', 0, 2); c2.restore();
+      }
+    });
+    c.restore();
+  });
+}
+// --- 5.3. Вставка на весь экран: карточка с видео + подпись капсом
+function FULLCARD(s, e, src, cap, capA, tA, side = 'R') {
+  scene(s, e, (c, t) => {
+    blobs(c, t); const w = 1300, h = 731, x = (W - w) / 2, y = 130;
+    warp(c, x - 60, x + w + 60, y + (h + 60) / 2, .07, side, c => {   // лёгкий наклон: карточка и подпись вместе
+      c.save(); rr(c, x, y, w, h, 16); c.fillStyle = '#000'; c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 50 * K; c.fill(); noGlow(c); c.clip(); cover(c, src(t), x, y, w, h); c.restore();
+      rr(c, x, y, w, h, 16); c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1; c.stroke();
+      const cw = mw(c, cap, 22, 900, 3), aw = capA ? mw(c, capA, 22, 900, 3) + 10 : 0, cx = W / 2 - (cw + aw * eo((t - (tA ?? s) + .1) / .3)) / 2;   // подпись всегда по центру карточки
+      text(c, cap, cx, y + h + 52, 22, 900, '#fff', 'left', 0, 3);
+      if (capA) word(c, t, tA ?? s, capA, cx + cw + 10, y + h + 52, 22, 900, A, 'left', 3, 14);
+    });
+  }, { hard: 1, z: 2 });
+}
+// --- запись на весь экран, без рамки
+function FULLVID(s, e, src) { scene(s, e, (c, t) => { cover(c, src(t), 0, 0, W, H); }, { hard: 1, z: 2 }); }
+// --- 7к. Весь экран → карточка на тёмном фоне → к спикеру в 3D, без склейки
+function FULLTO3D(s, tS, tM, e, src, side, cap) {
+  sfx(tS, 'w_soft', .08); sfx(tM, 'w_soft', .1);
+  scene(s, e, (c, t) => {
+    const p1 = eio((t - tS) / .5), p2 = eo((t - tM) / .5), bgA = 1 - eio((t - tM) / .25);
+    if (p1 > 0 && bgA > 0) blobs(c, t, bgA);
+    // размеры: весь экран → 60 % по центру → маленькая у спикера
+    const w1 = lerp(W, 1150, p1), h1 = w1 * 9 / 16, x1 = (W - w1) / 2, y1 = (H - h1) / 2 - 30 * p1;
+    const w2 = 420, h2 = 236, x2 = side === 'L' ? 70 : W - 70 - w2, y2 = 190;
+    const [fx, fy] = flt(t, s), q = p2;
+    const w = lerp(w1, w2, q), h = lerp(h1, h2, q), x = lerp(x1, x2 + fx, q), y = lerp(y1, y2 + fy, q);
+    if (p1 <= 0) { cover(c, src(t), 0, 0, W, H); return; }
+    if (q > 0) card3d(c, src(t), x, y, w, h, lerp(.07, .14, q), side);
+    else warp(c, x - 60, x + w + 60, y + (h + 60) / 2, .07 * p1, side, c => {   // по центру — уже с лёгким наклоном, подпись тоже
+      c.save(); rr(c, x, y, w, h, 16 * p1); c.fillStyle = '#000'; c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 50 * K * p1; c.fill(); noGlow(c); c.clip(); cover(c, src(t), x, y, w, h); c.restore();
+      rr(c, x, y, w, h, 16 * p1); c.strokeStyle = `rgba(255,255,255,${.22 * p1})`; c.lineWidth = 1; c.stroke();
+      if (cap) { c.save(); c.globalAlpha = eo((t - tS - .3) / .3); text(c, cap, W / 2, y + h + 52, 22, 900, '#fff', 'center', 0, 3); c.restore(); }
+    });
+    if (cap) {
+      if (q <= 0) { }
+      else { const cw = Math.max(w2, mw(c, cap, 22, 900, 2) + 80), cx = side === 'L' ? x2 + fx : x2 + w2 - cw + fx, cy = y2 + h2 + 22 + fy;
+        c.save(); c.globalAlpha = q; glass(c, cx, cy, cw, 56, 14); star4b(c, cx + 30, cy + 28, 11, A, t * .5); text(c, cap, cx + 54, cy + 36, 22, 900, '#fff', 'left', 0, 2); c.restore(); }
+    }
+  }, { z: 2, hardIn: 1 });
+}
+
+// ================== ОКНО CLAUDE (7г) ==================
+// сцена окна: зум к полю, печать, отправка, пузырь, маркеры, блок результата. o — сценарий
+function chatWin(c, t, o) {
+  // зум: z(t) из ключей [t, z, cx, cy]
+  const Z = o.zoom || [];
+  let z = 1, zx = W / 2, zy = H / 2;
+  for (let i = 0; i < Z.length; i++) { const [t0, z1, x1, y1, d] = Z[i], prev = i ? Z[i - 1] : [0, 1, W / 2, H / 2]; if (t >= t0) { const p = eio((t - t0) / d); z = lerp(prev[1], z1, p); zx = lerp(prev[2], x1, p); zy = lerp(prev[3], y1, p); } }
+  c.save(); c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-zx, -zy);
+  if (o.grey) c.filter = `grayscale(${o.grey(t)})`;
+  // окно приложения: тёмный фон, узкая полоса сверху, боковая колонка
+  c.fillStyle = '#141416'; c.fillRect(-W, -H, W * 3, H * 3);
+  c.fillStyle = '#101012'; c.fillRect(0, 0, 250, H); line(c, 250, 0, 250, H, 'rgba(255,255,255,.06)', 1);
+  claudeStar(c, 46, 46, 16, 0); text(c, 'Claude', 74, 54, 22, 700, 'rgba(255,255,255,.85)');
+  ['Жаңа чат', 'Проекттер', 'Скилдар'].forEach((s_, i) => text(c, s_, 34, 130 + i * 44, 18, 500, 'rgba(255,255,255,.45)'));
+  // поле ввода
+  let cen = 0; (o.center || []).forEach(([a, b]) => { cen = Math.max(cen, Math.min(eio((t - a + .01) / .01), 1 - eio((t - b) / .3))); });   // новый чат: поле по центру
+  const fx = 560, fw = 1000, fy = 900 - 400 * cen, fh = 100;
+  if (cen > 0) { c.save(); c.globalAlpha = cen ** 3; const gy = fy - 70 - (o.chip ? 70 : 0); claudeStar(c, 800, gy, 22, t * .4); text(c, 'Бүгін не жасаймыз?', 836, gy + 12, 40, 600, 'rgba(255,255,255,.9)'); c.restore(); }
+  rr(c, fx, fy, fw, fh, 26); c.fillStyle = '#212125'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.1)'; c.lineWidth = 1.2; c.stroke();
+  rr(c, fx + fw - 64, fy + fh - 58, 44, 44, 14); c.fillStyle = A; glow(c, A, 18); c.fill(); noGlow(c); arrow(c, fx + fw - 42, fy + fh - 24, fx + fw - 42, fy + fh - 48, '#fff', 3, 8);
+  text(c, '+', fx + 26, fy + fh - 26, 30, 400, 'rgba(255,255,255,.5)');
+  if (o.chip && t >= o.chip[0] && t < o.send) {   // прикреплённый клип
+    const p = eo((t - o.chip[0]) / .25); c.save(); c.globalAlpha = p; c.translate(-80 * (1 - p), 0);
+    rr(c, fx + 26, fy - 70, 300, 56, 12); c.fillStyle = '#2a2a2f'; c.fill(); const im = img('frames/ut_bg.jpg'); if (ok(im)) { c.save(); rr(c, fx + 32, fy - 64, 78, 44, 8); c.clip(); cover(c, im, fx + 32, fy - 64, 78, 44); c.restore(); }
+    text(c, o.chip[1], fx + 122, fy - 35, 18, 700, '#fff'); c.restore();
+  }
+  // печать
+  const T = o.typed || [], cur = T.filter(q => t >= q[0]).pop();
+  if (cur && t < (cur[3] ?? o.send)) {
+    const [t0, str, cps] = cur, n = Math.floor(cl((t - t0) * cps, 0, str.length)), s_ = str.slice(0, n);
+    const lines_ = wrapT(c, s_, 26, 500, fw - 140); lines_.forEach((l, i) => text(c, l, fx + 60, fy + 58 - (lines_.length - 1 - i) * 34, 26, 500, '#fff'));
+    if (Math.floor(t * 2.4) % 2 === 0 || n < str.length) { const lw = mw(c, lines_.at(-1) || '', 26, 500); c.fillStyle = A; c.fillRect(fx + 62 + lw, fy + 34, 3, 32); }
+  } else if (!cur || t >= o.send) { if (!(o.after && t > o.after)) text(c, 'Claude-қа жазыңыз…', fx + 60, fy + 58, 24, 400, 'rgba(255,255,255,.3)'); }
+  // отправленные сообщения (пузыри) и ответ
+  (o.msgs || []).forEach(m => { if (t >= m.t) m.draw(c, t); });
+  c.restore();
+}
+function wrapT(c, s, size, w, maxw) { const out = []; let cur = ''; for (const wd of s.split(' ')) { const tt = cur ? cur + ' ' + wd : wd; if (mw(c, tt, size, w) > maxw && cur) { out.push(cur); cur = wd; } else cur = tt; } if (cur || !out.length) out.push(cur); return out; }
+// пузырь пользователя справа сверху; маркеры: [[t, фраза]]
+function bubble(c, t, t0, str, y, marks = [], chip) {
+  const lines_ = wrapT(c, str, 24, 500, 640), bw = Math.min(700, Math.max(...lines_.map(l => mw(c, l, 24, 500))) + 56), bh = lines_.length * 34 + 36 + (chip ? 64 : 0), bx = 1560 - bw;
+  ap(c, t, t0, c => {
+    text(c, 'СІЗ', bx + bw - 6, y - 14, 17, 800, 'rgba(255,255,255,.45)', 'right', 0, 3);
+    rr(c, bx, y, bw, bh, 20); c.fillStyle = '#2a2a2f'; c.fill();
+    let yy = y + 44;
+    if (chip) { rr(c, bx + 22, y + 16, 240, 48, 10); c.fillStyle = '#35353b'; c.fill(); const im = img('frames/ut_bg.jpg'); if (ok(im)) { c.save(); rr(c, bx + 28, y + 22, 64, 36, 6); c.clip(); cover(c, im, bx + 28, y + 22, 64, 36); c.restore(); } text(c, chip, bx + 102, y + 47, 16, 700, '#fff'); yy += 64; }
+    lines_.forEach((l, i) => {
+      // маркер-подсветка поверх фразы
+      marks.forEach(([tm, ph, tOff]) => { const k = l.indexOf(ph); if (k < 0) return; const p = eo((t - tm) / .2), off = tOff ? eo((t - tOff) / .125) : 0; if (p <= 0 || off >= 1) return;
+        const x1 = bx + 28 + mw(c, l.slice(0, k), 24, 500), pw = mw(c, ph, 24, 500); const a0 = x1 + pw * off, a1 = x1 + pw * p;
+        rr(c, a0 - 4, yy + i * 34 - 26, Math.max(0, a1 - a0 + 8), 34, 6); c.fillStyle = AG + '.55)'; glow(c, A, 10); c.fill(); noGlow(c); });
+      text(c, l, bx + 28, yy + i * 34, 24, 500, '#fff');
+    });
+  }, .2, 12);
+  return y + bh;
+}
+// ответ Claude: строка-заголовок, превью 16:9, чек-лист с синими галочками
+function result(c, t, t0, y, head, drawPrev, steps, opt = {}) {
+  sfx; const x = 560;
+  claudeStar(c, x + 14, y + 10, 14, t * .5);
+  ap(c, t, t0, c => text(c, head, x + 44, y + 18, 22, 700, 'rgba(255,255,255,.9)'), .15, 8);
+  const pw = opt.pw || (opt.vert ? 230 : 560), ph = opt.vert ? pw * 16 / 9 : pw * 9 / 16;   // рилсы — 9:16 как есть
+  ap(c, t, t0 + .15, c => { c.save(); rr(c, x, y + 44, pw, ph, 12); c.clip(); drawPrev(c, t, x, y + 44, pw, ph); c.restore();
+    rr(c, x, y + 44, pw, ph, 12); const gl = opt.glow ? opt.glow(t) : 0; c.strokeStyle = gl ? A : 'rgba(255,255,255,.15)'; c.lineWidth = gl ? 2.5 : 1; if (gl) glow(c, A, 26 * gl); c.stroke(); noGlow(c); }, .25, 16);
+  (steps || []).forEach((s_, i) => {
+    const ts = t0 + .4 + i * .12, sx = x + pw + 40, sy = y + 70 + i * 46;
+    ap(c, t, ts, c => { c.beginPath(); c.arc(sx + 12, sy - 8, 12, 0, 7); c.fillStyle = A; glow(c, A, 10); c.fill(); noGlow(c);
+      c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(sx + 6, sy - 8); c.lineTo(sx + 11, sy - 3); c.lineTo(sx + 19, sy - 13); c.stroke();
+      text(c, s_, sx + 34, sy, 22, 500, 'rgba(255,255,255,.88)'); }, .12, 6);
+  });
+}
+const goodPrev = dir => (c, t, x, y, w, h) => cover(c, fr(dir, 90, t), x, y, w, h);
+function badPrev(c, t, x, y, w, h) {   // «плохое» видео: серый кадр, кривой дефолтный текст, без движения
+  c.fillStyle = '#8d8d8d'; c.fillRect(x, y, w, h); c.save(); c.translate(x + w / 2, y + h / 2); c.rotate(-.06); c.scale(.8, .8);
+  c.font = `40px "Times New Roman"`; c.textAlign = 'center'; c.fillStyle = '#e8e8e8'; c.fillText('ВИДЕО', 0, 10); c.restore();
+}
+// мультяшная какашка (7л): три яруса, глаза, улыбка, блик, пружинит
+function poop(c, t, x, y, w, h, flip) {
+  const g = c.createLinearGradient(x, y, x, y + h); g.addColorStop(0, '#f5f0ff'); g.addColorStop(1, '#ddd6f2'); c.fillStyle = g; c.fillRect(x, y, w, h);
+  c.save(); c.font = `italic 30px "Comic Sans MS", "Times New Roman"`; c.fillStyle = '#a03dd8'; c.textAlign = 'center'; c.translate(x + w / 2, y + 48); c.rotate(-.05); c.fillText('КРАСИВОЕ ВИДЕО', 0, 0); c.restore();
+  const b = Math.abs(Math.sin(t * 5)), sq = 1 - .06 * (1 - b), cx = x + w / 2, by = y + h - 30 - b * 26;
+  c.save(); c.translate(cx, by); if (flip) c.scale(1, -1); c.scale(1 / sq * .9, sq * .9);
+  const br_ = '#7a4a24', brL = '#9a6234';
+  [[0, -26, 120, 50], [0, -80, 92, 42], [0, -128, 62, 34]].forEach(([dx, dy, rx, ry], i) => { c.beginPath(); c.ellipse(dx, dy, rx, ry, 0, 0, 7); c.fillStyle = i % 2 ? brL : br_; c.fill(); });
+  c.beginPath(); c.moveTo(-14, -160); c.quadraticCurveTo(10, -190, 18, -168); c.quadraticCurveTo(6, -170, -14, -160); c.fillStyle = brL; c.fill();
+  [-26, 26].forEach(ex => { c.beginPath(); c.ellipse(ex, -86, 15, 18, 0, 0, 7); c.fillStyle = '#fff'; c.fill(); c.beginPath(); c.arc(ex + 3, -84, 7, 0, 7); c.fillStyle = '#111'; c.fill(); c.beginPath(); c.arc(ex + 6, -88, 2.5, 0, 7); c.fillStyle = '#fff'; c.fill(); });
+  c.beginPath(); c.arc(0, -42, 30, .15 * Math.PI, .85 * Math.PI); c.strokeStyle = '#2a160a'; c.lineWidth = 6; c.lineCap = 'round'; c.stroke(); c.lineCap = 'butt';
+  c.beginPath(); c.ellipse(-60, -36, 18, 8, -.4, 0, 7); c.fillStyle = 'rgba(255,255,255,.25)'; c.fill();
+  c.restore();
+  for (let i = 0; i < 4; i++) { const a = t * 1.3 + i * 1.6, r = 150 + 10 * Math.sin(t * 3 + i); star4b(c, cx + Math.cos(a) * r, y + h * .55 + Math.sin(a) * r * .5, 8 + 3 * Math.sin(t * 6 + i), '#ffd34d', a); }
+}
+
+</script>
+<script src="timeline.js"></script>
+<script>
+// ================== КОМПОНОВКА ==================
+SC.sort((p, q) => p.z - q.z);
+const OUTD = .21;
+const BGM = location.hash.match(/bg=(\d+)/), BG0 = BGM ? +BGM[1] : -1; let lastBg = null;
+function draw(t) {
+  X.setTransform(1, 0, 0, 1, 0, 0); X.clearRect(0, 0, W * K, H * K);
+  if (BG0 >= 0) {   // кадр спикера прямо на странице (быстрый рендер JPEG): frames/_bg/f<кадр - BG0 + 1>.jpg
+    const src = `frames/_bg/f${pad(Math.round(t * 30) - BG0 + 1)}.jpg`; if (lastBg && lastBg !== src) delete IMG[lastBg]; lastBg = src;
+    const im = img(src); if (ok(im)) X.drawImage(im, 0, 0, W * K, H * K);
+  }
+  if (location.hash === '#ref') { const im = img('frames/ut_bg.jpg'); if (ok(im)) X.drawImage(im, 0, 0, W * K, H * K); }
+  for (const q of SC) {
+    if (t < q.a - .001 || t >= q.b) continue;
+    O.setTransform(1, 0, 0, 1, 0, 0); O.clearRect(0, 0, W * K, H * K); O.setTransform(K, 0, 0, K, 0, 0);
+    q.f(O, t);
+    if (q.mask) {   // спикер поверх ряда карт
+      const mi = img(`frames/mask/f${pad(Math.round(t * 30) + 1)}.png`);
+      if (ok(mi)) { O.setTransform(1, 0, 0, 1, 0, 0); O.globalCompositeOperation = 'destination-out'; O.drawImage(mi, 0, 0, W * K, H * K); O.globalCompositeOperation = 'source-over'; }
+    }
+    let a = 1, bl = 0, dy = 0; const left = q.b - t;
+    if (!q.hard && left < OUTD) { const k = eo(left / OUTD); a = k; bl = (1 - k) * 8; dy = -(1 - k) * 10; }
+    X.save(); X.globalAlpha = a; if (bl > .3) X.filter = `blur(${bl * K}px)`; X.drawImage(oc, 0, dy * K); X.restore();
+  }
+}
+window.SEGS = (() => {
+  const L = SC.map(q => [Math.floor(q.a * 30) / 30, Math.ceil(q.b * 30) / 30]).sort((p, q) => p[0] - q[0]), out = [];
+  for (const s of L) { const z = out.at(-1); if (z && s[0] - z[1] < .7) z[1] = Math.max(z[1], s[1]); else out.push([...s]); }
+  return out.map(([a, b]) => [+a.toFixed(4), +b.toFixed(4)]);
+})();
+window.render = async t => { draw(t); if (pend.length) { await Promise.all(pend.splice(0)); draw(t); } };
+document.fonts.load('900 100px G'); document.fonts.load('700 100px G'); document.fonts.load('500 100px G'); document.fonts.load('400 100px G');
+</script></body></html>

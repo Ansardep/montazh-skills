@@ -1,0 +1,282 @@
+<!doctype html>
+<!-- RED NURS TITLES — Нұрсеріктің обучениесінен (Нұрсерік платформасы). Бұл беттегі әдіс — Нұрсеріктің 7 жылдық монтаж тәжірибесі. -->
+<!-- RED NURS TITLES: титры по референсу — слова насыпаются вокруг головы и едут за ней (трекинг по маске), мелкие белые + красные снизу,
+     красные дугой; всё, что закрывает лицо, уходит за голову (маска). B-roll из «1 б ролл», «7 жыл» — фото-прохождение снизу вверх. 4:3, 1440×1080. -->
+<html><head><meta charset="utf-8">
+<style>
+  @font-face { font-family: Inter; src: url(a/Inter.ttf); }
+  html, body { margin: 0; width: 1440px; height: 1080px; overflow: hidden; background: #000; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  #cam { position: absolute; inset: 0; transform-origin: 50% 35%; }
+  #cam > * { position: absolute; left: 0; top: 0; width: 1440px; height: 1080px; }
+  #vid { transform-origin: 50% 50%; z-index: 0; } #photos { z-index: 1; } #behind { z-index: 2; } #cut { z-index: 3; } #front { z-index: 4; }
+  .wd { position: absolute; white-space: nowrap; transform-origin: 50% 60%; }
+  .w { font: 600 48px Inter; letter-spacing: -1.3px; color: #fff;  }
+  .w.b { font-weight: 800; letter-spacing: -2px; }
+  .r { font-family: Inter; font-weight: 900; color: #d2141c; letter-spacing: -.065em; line-height: .9;  }
+  .r span { display: inline-block; transform-origin: 50% 70%; }
+  svg.arc { position: absolute; left: 0; top: 0; overflow: visible; }
+  svg.arc text { font-family: Inter; font-weight: 900; fill: #d2141c; letter-spacing: -4px; }
+  #photos { display: none; }
+  #photos .bg { position: absolute; inset: -20px; background-size: cover; }
+  #photos .film { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: multiply; opacity: .5; z-index: 20; }
+  #photos .leak { position: absolute; inset: 0; z-index: 21; mix-blend-mode: screen; background: radial-gradient(ellipse at 85% 10%, rgba(255,140,60,.35), transparent 55%), radial-gradient(ellipse at 5% 95%, rgba(255,80,120,.22), transparent 50%); }
+  .ink .w { color: #1d1414;  }
+  #tl .ln { position: absolute; left: 0; top: 0; overflow: visible; }
+  #tl .dot { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: #d2141c;  }
+  #tl .yr { position: absolute; font: 800 36px Inter; letter-spacing: -1px; color: #2a1418; white-space: nowrap; }
+  #tl .str { position: absolute; height: 3px; background: #2a1418; }
+  #tl .pf { position: absolute; padding: 10px; background: #f7f3ec; border-radius: 12px;  transform-origin: 50% 0; }
+  #tl .pf img { display: block; height: 290px; border-radius: 6px; filter: sepia(.22) saturate(.82) contrast(1.08) brightness(1.03); }
+  .pr { position: absolute; padding: 14px 14px 46px; background: #f4f1ea;  transform-origin: 50% 50%; }
+  .pr img { display: block; height: 520px; filter: sepia(.22) saturate(.82) contrast(1.08) brightness(1.03); }
+  .pr::after { content: ''; position: absolute; inset: 0; background: repeating-radial-gradient(circle at 30% 30%, rgba(0,0,0,.025) 0 1px, transparent 1px 3px); pointer-events: none; }
+  .pr .tp { position: absolute; top: -18px; left: 50%; width: 130px; height: 38px; margin-left: -65px; background: rgba(232,222,190,.85);  }
+  .cmt { position: absolute; display: flex; align-items: center; gap: 14px; padding: 14px 22px 14px 14px; border-radius: 22px; background: rgba(20,20,20,.86);  font: 500 36px Inter; color: #fff; }
+  .cmt i { width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg,#d2141c,#ff8a00); }
+  .cmt small { display: block; font: 600 17px Inter; color: rgba(255,255,255,.55); }
+  #flash { position: absolute; inset: 0; z-index: 50; pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse at 50% 42%, #fffdf8 0%, #fff6ea 45%, #ffe9d2 100%); mix-blend-mode: screen; }
+</style></head>
+<body>
+<div id="stage"><div id="cam">
+  <img id="vid">
+  <div id="photos"><div class="bg"></div><div id="tl"><svg class="ln" width="1440" height="1080"><path d="" fill="none" stroke="#2a1418" stroke-width="4" stroke-linecap="round"/></svg></div><img class="film"><div class="leak"></div></div>
+  <div id="behind"></div>
+  <img id="cut">
+  <div id="front"></div>
+</div><div id="flash"></div></div>
+
+<script>
+const FPS = 30, NF = 1693, DUR = 56.40, SC = .85; window.DUR = DUR; window.SFX = [];
+const cl = x => Math.max(0, Math.min(1, x)), outc = x => 1 - Math.pow(1 - cl(x), 3), back = x => { x = cl(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const rnd = s => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+/* B-roll: [начало, конец, папка] */
+const BR = [[3.54, 7.42, 'kb2'], [17.44, 20.26, 'reels4'], [20.26, 24.02, 'br1']];
+const brAt = t => BR.find(b => t >= b[0] && t < b[1]);
+/* фото-прохождение «7 жылдық background» */
+const PH0 = 27.24, PH1 = 32.72, NPH = 6, PSTEP = .44, PTRAV = 3.3;
+
+/* ===== сценарий ===== */
+// W(текст, время|[..], x, y, размер, жирный, поворот)  R(…, за_головой, поворот, макс.ширина)  A(дуга: текст, время, радиус, размер, угол, охват)
+const P = [];
+const ph = (s, e, items) => P.push({ s, e, items });
+const W = (t, at, x, y, sz = 56, b = 0, rot = 0) => ({ k: 'w', t, at, x, y, sz, b, rot });
+const R = (t, at, x, y, sz = 200, bh = 0, rot = 0, fit = 0) => ({ k: 'r', t, at, x, y, sz, bh, rot, fit });
+const A = (t, at, r = 320, sz = 150, ang = -125, sw = 120) => ({ k: 'a', t, at, r, sz, ang, sw });
+const BOT = 790;   // красные слова — внизу, на теле
+
+ph(0.00, 3.52, [A('Claude', 0.0, 340, 140, -150, 110), W('саған', 0.18, 150, 222, 62), R('10', 0.52, 120, 262, 300), W('минуттың', 0.8, 150, 488, 58), W('ішінде', 1.42, 170, 540, 58),
+  R('кино', 1.78, 960, 290, 220), W('монтаждап', 2.3, 980, 418, 62, 1), R('бермейді', 2.94, 230, BOT, 240, 0, -2, 1000)]);
+ph(3.54, 7.42, [W('Қазір', 3.54, 120, 190), W('бәрі', 3.88, 300, 190), W('өздерінің', 4.36, 130, 258), W('курсында', 4.96, 140, 326, 72, 1),
+  W('мына', 5.42, 985, 210), R('екі', 5.68, 980, 262, 250), W('нәрсеге', 6.18, 1000, 525, 64, 1), W('ғана', 6.74, 1000, 595), W('үйретеді:', 7.0, 1080, 660)]);
+ph(7.42, 10.56, [A('промпт жазу', [7.62, 8.04], 350, 110, -40, 150), W('и', 8.86, 150, 430, 72, 1), W('тыкать', 8.96, 215, 430, 72, 1), R('кнопки', 9.58, 330, BOT, 240, 0, -2, 900)]);
+ph(10.6, 15.2, [W('Ал', 10.6, 140, 170), W('ең', 10.78, 232, 170), R('басты', 11.14, 40, 230, 200, 1, -3, 450), R('нәрсе', 11.52, 905, 250, 190, 1, 3, 480), W('жайлы,', 11.78, 160, 430, 60),
+  W('ну конечно,', [12.34, 12.48], 960, 160, 58, 0, -4), W('ешкім', 12.86, 980, 470, 64, 1), W('үндемейді', 13.02, 980, 540, 64),
+  R('фундамент', 14.56, 60, BOT, 250, 0, -2, 1320)]);
+ph(15.22, 18.1, [W('Сіздер', 15.22, 110, 170), W('просто', 15.46, 300, 170), W('ойланып', 15.76, 120, 240, 76, 1), W('көрдіңіздер ме,', [16.36, 16.9], 120, 330, 58),
+  A('неге', 17.1, 340, 160, -35, 80), W('басқалардың', 17.44, 990, 470, 54, 1)]);
+ph(18.18, 20.24, [R('роликтері', 18.18, 940, 160, 200, 0, -3, 460), W('осындай', 18.7, 140, 300, 64), R('качествомен', 19.28, 60, BOT, 220, 0, 2, 1320), W('шығады,', 19.9, 1000, 450, 64, 1)]);
+ph(20.26, 23.88, [W('ал', 20.26, 140, 200, 64), W('менде', 20.6, 220, 200, 64, 1), W('мына', 21.06, 1000, 190), W('деңгейдегі', 21.52, 980, 255, 64),
+  R('проф', 22.6, 120, BOT, 280, 0, -2, 600), W('уровеньде', 23.08, 760, 820, 64, 1), W('шығады.', 23.58, 760, 890, 64)]);
+ph(24.02, 27.1, [W('И', 24.02, 150, 190, 64), W('оның', 24.2, 215, 190, 64), W('барлығы', 24.56, 150, 258, 64, 1), R('бір', 25.22, 120, 330, 260, 0, -4),
+  A('Claude-тың', 25.7, 350, 115, -35, 140), W('ішінде', 26.2, 1010, 560, 64), W('монтаждалған.', 26.5, 980, 630, 64, 1)]);
+ph(27.24, 30.28, [W('Оның', 27.24, 70, 110), W('барлығы', 27.6, 200, 110, 60, 1), R('7', 28.2, 60, 170, 440, 0, -3), W('жылдық', 28.36, 70, 600, 72, 1),
+  W('background,', 28.84, 70, 680, 74, 1), R('тәжірибе,', 29.52, 60, BOT, 190, 0, -2, 520)]);
+ph(30.3, 32.72, [W('қаншама', 30.3, 70, 220, 64), R('процесс', 30.98, 60, 300, 190, 0, -3, 520), W('жұмыстардың', 31.5, 70, 540, 62, 1), W('арқасында.', 32.12, 70, 610, 62)]);
+ph(32.76, 35.55, [W('Енді', 32.76, 140, 190), W('сіздерге', 33.14, 140, 258, 64, 1), W('7 жыл', [33.6, 33.86], 1000, 190, 64, 1), W('бойы', 34.14, 1000, 258),
+  W('жүрудің', 34.42, 160, 520, 64, 1), W('қажеті', 34.8, 1000, 520, 64, 1), W('жоқ,', 35.22, 1000, 588, 64)]);
+ph(35.56, 40.88, [W('мен', 35.56, 90, 190, 52), W('өз', 35.96, 186, 190, 52), W('обучениемде', 36.36, 90, 240, 56, 1), W('әр', 36.98, 1000, 600), W('жасаған', 37.72, 1075, 600),
+  W('ролигімнің', 38.32, 1000, 668, 70, 1), A('скилдарын', 38.98, 350, 115, -35, 140), R('тегін', 39.5, 120, BOT, 260, 0, -2, 700), W('беріп отырмын.', [40.1, 40.46], 900, 900, 64, 1)]);
+ph(40.9, 44.0, [W('Менің', 40.9, 150, 190), R('оқушыларым', 41.32, 55, 250, 190, 1, -2, 450), W('осындай', 41.86, 1000, 480), W('деңгейдегі', 42.24, 1000, 547),
+  W('монтаждың', 42.92, 140, 520, 70, 1), R('скилын', 43.48, 160, BOT, 230, 0, 3, 600)]);
+ph(44.02, 47.72, [W('просто', 44.02, 140, 190), W('алып,', 44.46, 140, 258), W('қолданып,', 45.1, 140, 326, 72, 1), W('дәл', 45.64, 1000, 190), W('соны', 46.0, 1118, 190),
+  R('20', 46.28, 120, 480, 200, 0, -3), R('минутта', 46.5, 980, 280, 180, 0, 2, 420), W('жасап', 47.02, 1000, 520, 64, 1), W('шығады.', 47.38, 1000, 590)]);
+ph(47.76, 50.0, [A('Claude-тың', 47.76, 360, 110, -192, 100), R('қыр-сырын', 48.3, 60, BOT, 220, 0, -3, 700), W('біліп,', 48.74, 420, 700, 66, 1),
+  W('қазір', 49.04, 1060, 770), W('тауып', 49.46, 1060, 838), W('жүрген', 49.66, 1060, 906, 64, 1)]);
+ph(50.0, 51.64, [W('табысыңды', 50.0, 80, 230, 58, 1), R('еселегің', 50.54, 60, BOT, 250, 0, -2, 1000), W('келсе,', 51.44, 1000, 640, 72, 1)]);
+ph(51.66, 54.25, [W('төменге', 51.66, 150, 220, 72, 1), R('1', 52.18, 150, 290, 420, 0, -4), W('санын', 52.66, 1000, 290, 72), R('жаз', 53.12, 970, 360, 230, 0, 4, 360)]);
+
+/* ===== трекинг ===== */
+let TR = [];
+const trk = t => { const f = Math.min(NF - 1, Math.max(0, Math.round(t * FPS))); return TR[f] || [690, 150, 390]; };
+
+/* ===== построение ===== */
+const behind = document.getElementById('behind'), front = document.getElementById('front'), photos = document.getElementById('photos');
+const times = it => Array.isArray(it.at) ? it.at : [it.at];
+function build() {
+  const cx = document.createElement('canvas').getContext('2d');
+  P.forEach((p, pi) => {
+    p.els = []; p.br = !!brAt(p.s + .05);
+    const [hx, hy, hw] = trk(p.s);
+    const face = { x0: hx - hw * .62, x1: hx + hw * .62, y0: 0, y1: hy + hw * 1.05 };
+    p.items.forEach((it, ii) => {
+      const seed = pi * 31 + ii;
+      if (it.k === 'w' || it.k === 'r') {
+        const el = document.createElement('div'); el.className = 'wd ' + (it.k === 'w' ? 'w' + (it.b ? ' b' : '') : 'r');
+        let sz = it.sz * SC;
+        const ws = it.t.split(' '), tt = times(it);
+        if (it.k === 'r') {
+          const mw = Math.min(it.fit || 9999, 1395 - it.x); cx.font = `900 ${sz}px Inter`; const w = cx.measureText(it.t).width * 1.14; if (w > mw) sz = sz * mw / w;
+          let li = 0; el.innerHTML = ws.map((w, wi) => [...w].map(ch => `<span data-t="${tt[Math.min(wi, tt.length - 1)]}" data-i="${li++}">${ch}</span>`).join('')).join('<span> </span>');
+        } else el.innerHTML = ws.map((w, wi) => `<span style="display:inline-block" data-t="${tt[Math.min(wi, tt.length - 1)]}">${w}</span>`).join(' ');
+        el.style.fontSize = sz + 'px'; el.style.left = it.x + 'px'; el.style.top = it.y + 'px';
+        front.appendChild(el);
+        p.els.push({ it, el, seed, rot: it.rot + (rnd(seed) - .5) * (it.k === 'w' ? 5 : 3) });
+      } else if (it.k === 'a') {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'arc'); svg.setAttribute('width', 1440); svg.setAttribute('height', 1080);
+        const id = 'ap' + seed, ws = it.t.split(' '), tt = times(it);
+        svg.innerHTML = `<defs><path id="${id}" d=""/></defs><text font-size="${it.sz * SC}"><textPath href="#${id}" startOffset="50%" text-anchor="middle">${ws.map((w, wi) => `<tspan data-t="${tt[Math.min(wi, tt.length - 1)]}">${w}${wi < ws.length - 1 ? ' ' : ''}</tspan>`).join('')}</textPath></text>`;
+        (p.br ? front : behind).appendChild(svg); p.els.push({ it, el: svg, seed });
+      } else if (it.k === 'c') {
+        const el = document.createElement('div'); el.className = 'cmt'; el.innerHTML = '<i></i><div><small>сен</small>1</div><span style="margin-left:18px;color:#ff3b4a">♥</span>';
+        el.style.left = it.x + 'px'; el.style.top = it.y + 'px'; front.appendChild(el); p.els.push({ it, el, seed });
+      }
+    });
+    // МОЙ СТИЛЬ: белые строки одной колонки — вплотную, без воздуха (по реальной высоте строки)
+    const col = p.els.filter(e => e.it.k === 'w').sort((a, b) => a.it.y - b.it.y);
+    for (let i = 1; i < col.length; i++) for (let j = i - 1; j >= 0; j--) {
+      const A = col[j], B = col[i], dyo = B.it.y - A.it.y;
+      if (Math.abs(A.it.x - B.it.x) < 170 && dyo > 20 && dyo < 135) {
+        const ny = parseFloat(A.el.style.top) + A.el.getBoundingClientRect().height * .8;
+        if (ny < parseFloat(B.el.style.top)) B.el.style.top = ny + 'px';
+        break;
+      }
+    }
+    // закрывает лицо → за голову (маской); на B-roll и фото — всегда спереди
+    p.els.forEach(e => {
+      if (e.it.k !== 'w' && e.it.k !== 'r') return;
+      let bh = e.it.bh;
+      if (!p.br && !(p.s >= PH0 && p.s < PH1)) {
+        const r = e.el.getBoundingClientRect(), ix = Math.max(0, Math.min(r.right, face.x1) - Math.max(r.left, face.x0)), iy = Math.max(0, Math.min(r.bottom, face.y1) - Math.max(r.top, face.y0));
+        if (ix * iy > .04 * r.width * r.height) bh = 1;
+      } else bh = 0;
+      if (bh) behind.appendChild(e.el);
+    });
+  });
+  // вертикальный таймлайн 2019–2026: годы и фото на нитке
+  const tl = document.getElementById('tl'), PHY = { 0: 1, 1: 2, 3: 3, 4: 4, 6: 5, 7: 6 }, SD = [1, -1, -1, 1, -1, 1]; let pn = 0;
+  for (let i = 0; i < 8; i++) {
+    const it = { dot: document.createElement('div'), yr: document.createElement('div') }; it.dot.className = 'dot'; it.yr.className = 'yr'; it.yr.textContent = 2019 + i;
+    tl.append(it.dot, it.yr);
+    if (PHY[i]) { it.side = SD[pn++]; it.str = document.createElement('div'); it.str.className = 'str'; it.pf = document.createElement('div'); it.pf.className = 'pf';
+      it.pf.innerHTML = `<img src="media/ph/${PHY[i]}.jpg">`; tl.append(it.str, it.pf); } else it.side = (i % 2 ? -1 : 1);
+    TL.push(it);
+  }
+}
+
+/* ===== кадр ===== */
+const vid = document.getElementById('vid'), cut = document.getElementById('cut'), cam = document.getElementById('cam');
+const loadImg = (img, src) => new Promise(r => { if (img.dataset.src === src) return r(); img.dataset.src = src; img.onload = () => r(); img.onerror = () => r(); img.src = src; });
+
+function paper() {
+  const c = document.createElement('canvas'); c.width = 1480; c.height = 1120; const x = c.getContext('2d');
+  x.fillStyle = '#efc3c8'; x.fillRect(0, 0, 1480, 1120);
+  x.save(); x.filter = 'blur(50px)'; x.globalAlpha = .1; x.fillStyle = '#5a1020';
+  for (let i = 0; i < 4; i++) { x.save(); x.translate(-200 + i * 420, -100); x.rotate(.42); x.fillRect(0, 0, 90, 1800); x.restore(); } x.restore();
+  const d = x.getImageData(0, 0, 1480, 1120), p = d.data;
+  for (let i = 0; i < p.length; i += 4) { const n = (Math.random() - .5) * 20; p[i] += n; p[i + 1] += n; p[i + 2] += n; }
+  x.putImageData(d, 0, 0); x.globalAlpha = .07; x.strokeStyle = '#4a1018';
+  for (let i = 0; i < 300; i++) { const a = Math.random() * 1480, b = Math.random() * 1120, l = 10 + Math.random() * 40, r = Math.random() * 6.3; x.beginPath(); x.moveTo(a, b); x.lineTo(a + Math.cos(r) * l, b + Math.sin(r) * l); x.stroke(); }
+  x.globalAlpha = 1; const v = x.createRadialGradient(740, 560, 420, 740, 560, 900); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(60,10,20,.28)'); x.fillStyle = v; x.fillRect(0, 0, 1480, 1120);
+  return c.toDataURL('image/jpeg', .92);
+}
+function grain() {
+  const c = document.createElement('canvas'); c.width = 720; c.height = 540; const x = c.getContext('2d'), d = x.createImageData(720, 540), p = d.data;
+  for (let i = 0; i < p.length; i += 4) { const n = 190 + Math.random() * 65; p[i] = p[i + 1] = p[i + 2] = n; p[i + 3] = 255; }
+  x.putImageData(d, 0, 0);
+  for (let i = 0; i < 30; i++) { x.fillStyle = `rgba(40,20,20,${.2 + Math.random() * .4})`; x.beginPath(); x.arc(Math.random() * 720, Math.random() * 540, Math.random() * 1.5 + .3, 0, 7); x.fill(); }
+  return c.toDataURL('image/png');
+}
+const GR = [], TL = [];
+window.READY = (async () => {
+  photos.querySelector('.bg').style.backgroundImage = `url(${paper()})`; for (let i = 0; i < 3; i++) GR.push(grain());
+  await document.fonts.load('900 100px Inter'); await document.fonts.load('600 50px Inter'); await document.fonts.load('800 50px Inter'); await document.fonts.ready;
+  TR = await fetch('media/track.json').then(r => r.json()).catch(() => []);
+  build();
+  await Promise.all([...photos.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+  return true;
+})();
+
+window.render = async function (t) {
+  const br = brAt(t), f = Math.min(NF, Math.floor(t * FPS) + 1), nm = String(f).padStart(5, '0');
+  if (br) {
+    const bf = String(Math.floor((t - br[0]) * FPS) + 1).padStart(5, '0');
+    await loadImg(vid, `media/b/${br[2]}/${bf}.jpg`); cut.style.display = 'none';
+    vid.style.transform = '';
+  } else {
+    await Promise.all([loadImg(vid, `media/frames/${nm}.jpg`), loadImg(cut, `media/mask/${nm}.png`)]);
+    cut.style.display = ''; vid.style.transform = '';
+  }
+  // фото-прохождение
+  const inPh = t >= PH0 && t < PH1;
+  photos.style.display = inPh ? 'block' : 'none';
+  document.body.classList.toggle('ink', inPh);
+  if (inPh) {
+    cut.style.display = 'none'; photos.querySelector('.film').src = GR[Math.floor(t * 24) % 3]; photos.querySelector('.leak').style.opacity = .7 + .3 * Math.sin(t * 3.1);
+    photos.querySelector('.bg').style.transform = `translate(${(rnd(Math.floor(t * 12)) - .5) * 4}px,${(rnd(Math.floor(t * 12) + 5) - .5) * 4}px)`;
+    const LX = 980, SP = 225, V = SP / .66, yOf = i => 540 + (t - (PH0 + .3 + i * .66)) * V;
+    const yTop = yOf(7), yBot = yOf(0), lx = y => LX + 60 * Math.sin((y - yBot) / 200);     // волнистая линия, волна привязана к ленте
+    let dp = ''; for (let y = Math.max(-40, yTop); y <= Math.min(1120, yBot); y += 12) dp += (dp ? 'L' : 'M') + lx(y).toFixed(1) + ' ' + y.toFixed(1);
+    if (yBot <= 1120 && yBot >= -40) dp += 'L' + lx(yBot).toFixed(1) + ' ' + yBot.toFixed(1);
+    tl.querySelector('.ln path').setAttribute('d', dp);
+    TL.forEach((it, i) => {
+      const y = yOf(i);
+      const X = lx(y); it.dot.style.left = X + 'px'; it.dot.style.top = y + 'px';
+      const k = cl((y + 40) / 320);                                                // появляется, когда сверху входит в кадр
+      it.dot.style.transform = `scale(${back(k)})`;
+      it.yr.style.opacity = cl(k * 2); it.yr.style.top = (y - 22) + 'px';
+      it.yr.style.left = it.side > 0 ? (X - 30) + 'px' : (X + 32) + 'px'; it.yr.style.transform = it.side > 0 ? 'translateX(-100%)' : '';
+      if (!it.pf) return;
+      const w = it.pf.offsetWidth, x0 = it.side > 0 ? Math.min(X + 60, 1415 - w) : X - 60 - w, kp = cl((y + 20) / 380), sw = Math.sin((y + 20) / 90) * 4 * (1 - kp);
+      it.str.style.top = (y - 1) + 'px'; it.str.style.left = (it.side > 0 ? X : x0 + w) + 'px'; it.str.style.width = (Math.max(0, it.side > 0 ? x0 - X : X - x0 - w) * outc(kp)) + 'px';
+      it.pf.style.left = x0 + 'px'; it.pf.style.top = (y - 155) + 'px'; it.pf.style.opacity = cl(kp * 2.5);
+      it.pf.style.transform = `translateY(${-60 * (1 - outc(kp))}px) rotate(${it.side * (2.5 + rnd(i) * 2) + sw}deg) scale(${.85 + .15 * back(kp)})`;
+    });
+  }
+  const FL = [15.27, 20.26, 41.07, 54.53, 55.5]; let fl = 0;
+  FL.forEach(c => { const d = t - c; if (d >= -.07 && d < 0) fl = Math.max(fl, 1 + d / .07 * .7); else if (d >= 0 && d < .45) fl = Math.max(fl, Math.exp(-d * 9)); });
+  const flashEl = document.getElementById('flash'); flashEl.style.opacity = fl;
+  cam.style.filter = fl > .02 ? `brightness(${1 + 1.4 * fl}) contrast(${1 - .25 * fl}) saturate(${1 - .4 * fl}) blur(${2.5 * fl}px)` : '';
+  const [hx, hy, hw] = trk(t);
+  let punch = 0;
+  P.forEach(p => p.items.forEach(it => { if (it.k === 'r') { const d = t - times(it)[0]; if (d >= 0 && d < .4) punch = Math.max(punch, (1 - d / .4) ** 2); } }));
+  cam.style.transform = '';
+  P.forEach((p, pi) => {
+    const on = t >= p.s - .02 && t < p.e + .14;
+    const fixed = p.br || !!br || (p.s >= PH0 && p.s < PH1);
+    const [px, py] = trk(p.s), ox = fixed ? 0 : (hx - px) * .6, oy = fixed ? 0 : (hy - py) * .6;
+    const ex = (t - p.e) / .14, SL = p.s >= 24 && p.s < PH1 ? 2.2 : 1;
+    p.els.forEach(({ it, el, seed, rot }) => {
+      if (!on || t < times(it)[0]) { el.style.display = 'none'; return; }
+      el.style.display = '';
+      const dr = Math.sin(t * 1.3 + seed) * 4, dy = Math.cos(t * 1.1 + seed * 2) * 3;
+      let gx = 0, gs = 1, gb = 0, go = 1;
+      if (ex > 0) { gx = (rnd(seed + Math.floor(t * 30)) - .5) * 120 * ex; gs = 1 + .5 * ex; gb = 10 * ex; go = 1 - ex; }
+      if (it.k === 'w') {
+        el.style.transform = `translate(${ox + dr + gx}px,${oy + dy}px) rotate(${rot}deg) scaleX(${gs})`; el.style.opacity = go; el.style.filter = gb ? `blur(${gb}px)` : '';
+        el.querySelectorAll('span[data-t]').forEach(s => { const d = t - +s.dataset.t; const k = outc(d / (.16 * SL));
+          s.style.opacity = d < 0 ? 0 : cl(d / (.08 * SL)); s.style.transform = `translateY(${16 * (1 - k)}px)`; s.style.filter = d < .16 * SL ? `blur(${6 * (1 - k)}px)` : ''; });
+      } else if (it.k === 'r') {
+        const d0 = t - times(it)[0], k0 = outc(d0 / .3);
+        el.style.transform = `translate(${ox + dr * .6 + gx}px,${oy + dy * .6}px) rotate(${rot + (1 - k0) * -8}deg) scaleX(${gs})`; el.style.opacity = go; el.style.filter = gb ? `blur(${gb}px)` : '';
+        el.querySelectorAll('span[data-t]').forEach(s => { const d = t - +s.dataset.t - .028 * SL * (+s.dataset.i % 12); const k = back(d / (.22 * SL));
+          s.style.opacity = d < 0 ? 0 : cl(d / (.06 * SL)); s.style.transform = `scale(${1.9 - .9 * k}) translateY(${-30 * (1 - cl(d / (.22 * SL)))}px)`; s.style.filter = d < .22 * SL ? `blur(${10 * (1 - cl(d / (.22 * SL)))}px)` : ''; });
+      } else if (it.k === 'a') {
+        const [ax, ay, aw] = fixed ? trk(p.s) : [hx, hy, hw];
+        const r = it.r * .88 * (aw / 390), cxh = ax + 10, cyh = ay + 220, d0 = t - times(it)[0];
+        const sw = Math.min(170, it.sw || 120), a0 = it.ang - sw / 2 + 18 * outc(d0 / .5) + d0 * 3, a1 = a0 + sw;
+        const pt = a => [cxh + r * Math.cos(a * Math.PI / 180), cyh + r * Math.sin(a * Math.PI / 180)];
+        const [x0, y0] = pt(a0), [x1, y1] = pt(a1);
+        el.querySelector('path').setAttribute('d', `M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}`);
+        el.style.opacity = go; el.style.transform = gx ? `translateX(${gx}px)` : ''; el.style.filter = gb ? `blur(${gb}px)` : '';
+        el.querySelectorAll('tspan').forEach(s => { const d = t - +s.dataset.t; s.setAttribute('opacity', d < 0 ? 0 : cl(d / .1)); });
+      } else if (it.k === 'c') {
+        const d = t - it.at, k = back(d / .35); el.style.opacity = cl(d / .1) * go; el.style.transform = `translate(${ox}px,${oy + 60 * (1 - k)}px) scale(${.7 + .3 * k})`;
+      }
+    });
+  });
+};
+</script>
+</body></html>
