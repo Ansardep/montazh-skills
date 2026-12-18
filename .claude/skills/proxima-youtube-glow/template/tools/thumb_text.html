@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- обложка 1280×720: картинка + текст слева (Claude-пен қалай / ақша табамыз). #файл&сдвиг: сдвиг картинки вправо в px, слева продолжается небо -->
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@700&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;width:1280px;height:720px;overflow:hidden;background:#3f8fe0}
+img{position:absolute;top:0;height:720px;width:1280px;object-fit:cover}
+#sky{left:0;width:1280px;height:720px;object-fit:none;object-position:0 0;transform:scale(3.4);transform-origin:0 0;filter:blur(1.5px)}
+#fg{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 220px);mask-image:linear-gradient(90deg,transparent 0,#000 220px)}
+.t{position:absolute;left:56px;top:96px;font-family:Oswald,Impact,sans-serif;font-weight:700;color:#fff;text-transform:uppercase;line-height:.92;letter-spacing:-.5px;
+   text-shadow:0 6px 30px rgba(8,36,84,.5),0 2px 4px rgba(8,36,84,.4)}
+.l1{font-size:74px}
+.l2{font-size:100px}
+</style></head><body>
+<img id="sky"><img id="fg">
+<div class="t"><div class="l1">Claude-пен қалай</div><div class="l2">ақша табамыз</div></div>
+<script>
+const [f, dx, sc] = decodeURIComponent(location.hash.slice(1)).split('&');
+for (const id of ['sky', 'fg']) document.getElementById(id).src = '' + f;
+document.getElementById('fg').style.left = (+dx || 0) + 'px'; if (sc) { const g = document.getElementById('fg'); g.style.transform = 'scale(' + sc + ')'; g.style.transformOrigin = '40% 100%'; }
+if (!+dx) document.getElementById('fg').style.maskImage = document.getElementById('fg').style.webkitMaskImage = 'none';
+</script></body></html>

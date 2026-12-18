@@ -1,0 +1,7 @@
+{
+  "source": "media/source.mp4",
+  "output": "ГОТОВО_1080.mp4",
+  "language": "kk",
+  "hook": null,
+  "_hook_example": { "video": "engine/out/hook.mp4", "audio": "engine/out/hook_mix.wav", "source_end": 35.03 }
+}
