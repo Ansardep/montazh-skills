@@ -1,15 +1,18 @@
-SCENE 4 - IMAGE TO VIDEO. Start frame: kadr-04-start.png. 6 seconds, vertical 9:16, no sound.
+SCENE 4 - THE AWAKENING OF QYRAN. IMAGE TO VIDEO. Start frame: kadr-04-start.png. Exactly 6 seconds, vertical 9:16.
+(User's brief of 25 December 2026. Replaces the earlier version: the camera now pushes in.)
 
-One continuous shot starting exactly from the supplied picture. 2D Japanese dark fantasy anime, clean dark ink linework, flat cel shading, painterly background. Same bedroom, cold blue moonlight.
+One continuous shot starting exactly from the supplied picture. 2D Japanese dark fantasy anime, clean dark ink linework, flat cel shading, painterly background. Dark Kazakh bedroom, cold blue moonlight. Zhetyrnak stands in the doorway, Ansar is asleep in the background.
 
-0-2 seconds: the dark walnut wooden eagle statue, lit by golden cracks, trembles slightly. Tiny golden sparks rise from the cracks in its body.
+0-2 seconds: the wooden eagle statue trembles slightly. Tiny golden sparks emerge from its carved feathers. Its golden eye becomes brighter.
 
-2-4 seconds: its carved wooden wings slowly unfold halfway. From the cracks outward, the wooden feathers turn into layered, blade-shaped golden feathers with fiery glowing edges.
+2-4 seconds: the eagle slowly unfolds its wooden wings. The wooden feathers transform into layered golden feathers with fiery luminous edges. Golden light spreads through its body.
 
-4-6 seconds: the golden eagle slowly lifts its head. Its golden eyes open wide and blaze. Strong golden light spreads over the dark bedroom. In the doorway behind, the tall woman with very long black hair, black robe, pale grey face, red eyes and long silver claws looks surprised and threatened, and takes one cautious step backward.
+4-6 seconds: the eagle slowly lifts its head and opens both glowing golden eyes. Its wings remain partially unfolded. A powerful golden flash illuminates the bedroom. Zhetyrnak takes one step backward, startled.
 
-Camera: one slow, smooth arc around the front of the eagle, easing back just enough to hold the opening wings. End on its glowing golden eyes and partly unfolded wings.
+Camera: cinematic close-up, one slow smooth push-in. End on an intense close-up of Qyran's face turned three-quarter to the viewer, both golden eyes glowing.
 
-Keep: the eagle has the exact silhouette of the carved statue - stern heavy brow, large sharply hooked beak, pointed crest feathers swept backward, layered pointed feathers. It becomes a majestic guardian spirit of gold and fire, not an ordinary bird. It stays standing on its base. The young man in bed stays asleep, eyes closed, motionless, same face, hair and jacket.
+Qyran: majestic golden guardian eagle, sharp layered golden feathers, fiery luminous edges, bright golden eyes, strong hooked black-gold beak, swept-back crest feathers. A powerful and ancient protective spirit.
 
-Avoid: flying, fully spread wings, second eagle, extra people, cuts, scene change, text, subtitles, logo, photorealism, 3D render.
+Keep: same bedroom as scenes 1-3. The eagle retains the wooden statue's exact silhouette and stays standing. Zhetyrnak: very long black hair, pale grey skin, red eyes, black robe closed at the neck, long silver claws. Ansar stays asleep, same face, hair and clothes.
+
+Avoid: flying, fully spread wings, second eagle, extra people, cuts, scene change, dialogue, voice, subtitles, text, photorealism, 3D render.

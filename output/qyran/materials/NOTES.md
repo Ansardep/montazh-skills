@@ -14,6 +14,8 @@ Work one scene at a time; wait for the user's instruction before the next scene.
   - detail: MAHevYUfR_s = 5_zheztyrnaq.png (Zhetyrnak design; robe closed at the neck)
 - If an id no longer works, upload the file again.
 - After generation: raw clip is 768x1344, about 6.58 s. Trim to 144 frames at 24 fps, crop to 756x1344, scale to 1080x1920.
+- The user's updated brief (25 December) changed the camera to a slow push-in ending on both glowing eyes. Three-quarter face at the end so both eyes show.
+- If the model barely pushes in (as in scene 3), add the push-in in post with the method in `fix03.py`.
 - Check: the eagle keeps the statue's silhouette, wings only partly open, no flight, Ansar asleep, Zhetyrnak steps back once, camera really moves.
 
 ## Other Canva media ids
