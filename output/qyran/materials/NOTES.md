@@ -1,0 +1,27 @@
+# QYRAN: THE LAST GUARDIAN - production notes
+
+45 s, 9:16, Japanese dark fantasy anime. Finished: scenes 1-3 (18 s). Next: scene 4.
+Paused: Canva monthly AI limit reached; resets 1 January (UTC). The user chose to wait and keep the same model.
+Work one scene at a time; wait for the user's instruction before the next scene.
+
+## Scene 4: how to continue
+- Tool: Canva create-video, production guide `generic`, engine `h3max`, 9:16, 6 s, 768p, audio mode none, no music.
+- Do not name a preset style; the look is described in words and comes from the references.
+- One shot, 0-6000 ms, action text at most 600 characters. Action, camera and rules: `../kadr-04-prompt.txt`.
+- References (Canva media ids, files in `ref/`):
+  - scene: MAHevd5P7Lc = 7_scene3_end.png (start frame, same as ../kadr-04-start.png)
+  - detail: MAHevUmgbwo = 4_qyran_dene.png (golden eagle design)
+  - detail: MAHevYUfR_s = 5_zheztyrnaq.png (Zhetyrnak design; robe closed at the neck)
+- If an id no longer works, upload the file again.
+- After generation: raw clip is 768x1344, about 6.58 s. Trim to 144 frames at 24 fps, crop to 756x1344, scale to 1080x1920.
+- Check: the eagle keeps the statue's silhouette, wings only partly open, no flight, Ansar asleep, Zhetyrnak steps back once, camera really moves.
+
+## Other Canva media ids
+- MAHevG8JO4w Ansar's face, MAHevAJgRnk eagle head
+- MAHevAk4OEE scene 1 still, MAHevc2v8kU scene 2 still, MAHevZcoC4k scene 3 still, MAHevTfttBs scene 2 end frame
+
+## Decisions
+- Ansar sleeps in his dark brown jacket; the statue is dark walnut with the golden eagle's exact shape.
+- Scene 1 looks in from the door; scenes 2-4 look toward the door, so the statue is on the left.
+- Scene 1 and 3 have no sound; scene 2 has quiet generated ambience. Even out at the audio stage.
+- `anim01.py` made scene 1; `fix03.py` added scene 3's push-in and darker grade.
