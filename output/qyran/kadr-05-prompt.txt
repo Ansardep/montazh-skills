@@ -1,23 +1,23 @@
 SCENE 5 - THE GUARDIAN. IMAGE TO VIDEO. Exactly 6 seconds, vertical 9:16.
-STATUS: SAVED ONLY. Do not generate any image or video until the user has reviewed and approved Scene 4.
+STATUS: CONCEPT APPROVED by the user on 25 December 2026 (giant Qyran, timing, camera).
+DO NOT GENERATE any image or video until the user has approved Scene 4.
 Start frame: to be chosen from the approved Scene 4.
-Items marked [proposed] were added to fill gaps in the user's concept and await the user's approval.
 
 One continuous shot. 2D Japanese dark fantasy anime, clean dark ink linework, flat cel shading, painterly background. The same dark Kazakh bedroom as scenes 1-4.
 
-ACTION [timing proposed]
-0-2 seconds: Qyran moves from the chest and lands between the sleeping Ansar and Zhetyrnak, facing her. [proposed: he grows to a giant size in a burst of golden light as he moves]
-2-4 seconds: he fully spreads his majestic golden wings, shielding Ansar behind him. Powerful golden light fills the bedroom.
-4-6 seconds: the light pushes Zhetyrnak backward toward the doorway, dark smoke swirling around her. She looks frightened and angry. Qyran stands firm in front of Ansar like a guardian, his feathers glowing with fiery edges.
+ACTION
+0-2 seconds: Qyran leaves the chest and lands between the sleeping Ansar and Zhetyrnak, facing her, growing in size through golden light into a majestic giant golden eagle.
+2-4 seconds: he fully spreads his enormous golden wings, large enough to physically protect Ansar behind him, filling the bedroom with golden light.
+4-6 seconds: the golden light pushes Zhetyrnak backward through dark smoke toward the doorway. She looks frightened and angry. Qyran stands firm in front of Ansar like a guardian, his feathers glowing with fiery edges.
 
-CAMERA [proposed]
-Low angle from beside the bed: Ansar asleep in the lower foreground, Qyran with spread wings above and beyond him, Zhetyrnak in the doorway. One slow pull-back that reveals the full wings.
+CAMERA
+Low angle from beside the bed: Ansar asleep in the lower foreground, Qyran with spread wings above and beyond him, Zhetyrnak in the doorway. One slow pull-back that reveals Qyran's enormous wings.
 
 KEEP
-Qyran: majestic golden guardian eagle, same silhouette as the wooden statue, sharp layered golden feathers with fiery luminous edges, bright golden eyes, strong hooked black-gold beak, swept-back crest. Powerful and protective.
+Qyran: majestic golden guardian eagle, same silhouette as the wooden statue, sharp layered golden feathers with fiery luminous edges, bright golden eyes, strong hooked black-gold beak, swept-back crest. Giant size. Majestic, powerful and protective, noble and calm, NOT monstrous.
 Zhetyrnak: extremely long flowing black hair, pale grey skin, fine black face markings, glowing deep red eyes, dark lips, black robe closed at the neck with subtle bronze ornaments, very long curved silver claws. Still frightening.
 Ansar: asleep on his back, eyes closed, motionless, same face, layered dark hair, dark brown jacket, white t-shirt.
 Same bed, window, doorway, rug and carved chest. The chest is now empty: the statue has become Qyran.
 
 AVOID
-Second eagle, wooden statue still on the chest, extra people, cuts, scene change, blood, dialogue, voice, subtitles, text, photorealism, 3D render.
+Monstrous or demonic eagle, bared teeth, distorted anatomy, extra wings or heads, Qyran threatening or touching Ansar. Second eagle, wooden statue still on the chest, extra people, cuts, scene change, blood, dialogue, voice, subtitles, text, photorealism, 3D render.
