@@ -27,3 +27,7 @@ Work one scene at a time; wait for the user's instruction before the next scene.
 - Scene 1 looks in from the door; scenes 2-4 look toward the door, so the statue is on the left.
 - Scene 1 and 3 have no sound; scene 2 has quiet generated ambience. Even out at the audio stage.
 - `anim01.py` made scene 1; `fix03.py` added scene 3's push-in and darker grade.
+
+## Scene 5: saved, not approved for generation
+- Prompt: `../kadr-05-prompt.txt`. Make nothing for it, stills included, until the user has reviewed and approved scene 4.
+- Open questions for the user: Qyran's size, and the proposed low-angle pull-back camera.
