@@ -2,7 +2,7 @@
 <html lang="kk"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Дала техникасы</title>
-<meta name="claude:search" content="A 3D heavy machinery and farming simulator game in Kazakh, set in a steppe village. The player walks around, enters a furnished house, and drives a KamAZ dump truck, bulldozer, excavator and wheeled tractor to dig, push, haul and plough soil that really deforms. Plays in a horizontal 16:9 video-style frame that turns itself sideways on an upright phone, with touch joysticks or keyboard. Similar to construction, digger, tractor or farming simulators.">
+<meta name="claude:search" content="A 3D farming and heavy machinery simulator game in Kazakh, set in a steppe village. The player, Ansar, walks and jumps in first or third person, enters a furnished house, rides a horse and a motorcycle, and drives a KamAZ dump truck, bulldozer, excavator and three tractors with plough, harrow, seeder and hay baler. Soil deforms; wheat is sown, grows and is harvested; hay bales are lifted by tractor and fed to cows, horses and sheep; milk, wool and grain are sold in a shop. Neighbours in two villages have homes and daily chores, and the player can type messages to them, answered by Claude. Real recorded engine sounds. Plays in a horizontal 16:9 frame with touch joysticks or keyboard.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600;700&family=Oswald:wght@500;700&display=swap">
 <style>
 :root{color-scheme:dark;--or:#f26a1b;--ink:#fff6ea;--pan:#231a14;--line:#ffffff2e}
@@ -61,6 +61,12 @@ button.go:disabled{opacity:.75}
 #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .5s;z-index:3}
 @container(max-height:460px){#nav{max-width:230px;font-size:13px}#side{grid-auto-flow:column}#acts{display:grid;grid-template-columns:1fr 1fr}#acts button{min-width:112px;min-height:46px}
  #hud.two #acts{bottom:160px}#hud.two #acts{right:160px;bottom:12px;grid-template-columns:1fr}#hud.touch #dash,#hud.touch.two #dash{bottom:auto;top:10px;left:122px;transform:none}#start p{font-size:15px}.stick{width:124px;height:124px}}
+#chat{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(560px,100%);background:var(--pan);z-index:9;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:0 0 16px 16px;touch-action:auto}
+#chat .hd{display:flex;gap:8px;align-items:center}#chat .hd div{flex:1}#chat .hd b{display:block;font-size:24px}#chat .hd span{font-size:14px;opacity:.8}
+#cl{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;touch-action:pan-y;min-height:60px}
+#cl .b{max-width:84%;padding:9px 13px;border-radius:14px;background:#3a2c22;align-self:flex-start;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}#cl .u{align-self:flex-end;background:var(--or);color:#1c0f05}
+#cc{display:flex;gap:8px;overflow:auto;touch-action:pan-x;flex:none}#cc button{white-space:nowrap;flex:none}
+#cf{display:flex;gap:8px;margin:0}#ci{flex:1;font:16px "Golos Text",system-ui,sans-serif;color:var(--ink);background:#120b07;border:1px solid var(--line);border-radius:10px;padding:10px 12px;user-select:text;-webkit-user-select:text;touch-action:auto}#ci:focus-visible{outline:2px solid var(--or)}#cai{opacity:.7;font-size:13px}
 @media(prefers-reduced-motion:reduce){#fade,#toast{transition:none}}
 </style></head><body>
 <div id="stage">
@@ -81,7 +87,11 @@ button.go:disabled{opacity:.75}
 </div>
 <div id="fade"></div>
 <div id="panel" hidden><div id="pbody"></div></div>
-<div id="start"><h1>Дала техникасы</h1><p>Экскаватормен жер қаз, КамАЗға тиеп таси бер, бульдозермен тегісте, соқамен егіс жырт. Шаршасаң, үйге кіріп дем ал.</p><button class="go" id="go" disabled>Жүктелуде…</button></div>
+<div id="start"><h1>Дала техникасы</h1><p>Өз жеріңді жырт, бидай ек, мал бақ. Трактормен шөп таси бер, атқа мін, көршілеріңмен сөйлес.</p><button class="go" id="go" disabled>Жүктелуде…</button></div>
 </div>
-<script type="module" src="game.js"></script>
+<div id="chat" hidden><div class="hd"><div><b class="n" id="cn"></b><span id="cj"></span></div><button id="cv">Дауыс: өшірулі</button><button id="cx">Жабу</button></div>
+<div id="cl" aria-live="polite"></div><div id="cc"></div>
+<form id="cf"><input id="ci" autocomplete="off" maxlength="200" placeholder="Хат жаз, мысалы: сәлем" aria-label="Хабарлама"><button class="on">Жіберу</button></form><small id="cai">Жауапты Claude жазады</small></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="main.js"></script>
 </body></html>
