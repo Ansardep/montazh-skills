@@ -1,0 +1,7 @@
+Құм қала — қолданылған материалдар
+- three.js r170 — MIT, © three.js authors
+- Текстуралар, заттар, тапанша, мерген мылтығы, аспан: Poly Haven — CC0
+- Сарбаз модельдері мен қимылдар: Microsoft Rocketbox Avatar Library — MIT, © Microsoft Corporation
+- Дыбыстар: freesound.org, тек CC0 жазбалар
+- Қаріптер: Oswald, Golos Text — SIL OFL
+Карта, қалған қарулар, код осы ойын үшін жасалған.

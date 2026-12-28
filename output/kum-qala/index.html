@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="kk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Құм қала</title>
+<meta name="claude:search" content="A 3D first-person team shooter in Kazakh, in the style of tactical 5v5 bomb games, set in an original old Silk Road desert town with blue-tiled domes, arches and tunnels. The player, Ansar, fights with four bot teammates against five bots: buy rifles, SMG, sniper, armour and grenades, plant or defuse the bomb at sites A and B, first to seven rounds, or play a free deathmatch. Real recorded gun sounds, baked lighting, volumetric smoke, ragdolls. Plays in a horizontal 16:9 frame with touch controls or mouse and keyboard.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@500;700&family=Oswald:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f7f1e4;--pan:#14181cf2;--sky:#4fc3dc;--sand:#e9b44c;--red:#e5533d;--line:#ffffff26}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#000;color:var(--ink);font:500 15px/1.4 "Golos Text",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+h1,h2,.o{font-family:Oswald,"Arial Narrow",sans-serif;line-height:1.08;margin:0}
+#stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;background:#1b1712;container-type:size}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+button{font:700 15px/1.15 "Golos Text",system-ui,sans-serif;color:var(--ink);background:#14181cd0;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer;touch-action:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:1px}button.on{background:var(--sky);color:#04161b;border-color:var(--sky)}button:disabled{opacity:.4;cursor:default}
+[hidden]{display:none!important}
+#hud{position:absolute;inset:0;pointer-events:none;z-index:2;text-shadow:0 1px 3px #000c}#hud button{pointer-events:auto;text-shadow:none}
+#score{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;align-items:stretch;gap:4px;font-family:Oswald,sans-serif;text-align:center}
+#score div{background:#14181cb8;border-radius:6px;padding:3px 12px;min-width:52px}#score b{display:block;font-size:24px;line-height:1.15}#score small{display:block;font:500 13px/1.1 "Golos Text",sans-serif;letter-spacing:.12em}
+#sA{color:var(--sky)}#sB{color:var(--sand)}#tm{min-width:78px!important;font-variant-numeric:tabular-nums}#tm.bomb{background:#a5230fd0}
+#radar{position:absolute;left:10px;top:10px;width:clamp(104px,19cqw,168px);height:clamp(104px,19cqw,168px);border-radius:8px;border:1px solid var(--line)}
+#place{position:absolute;left:12px;top:calc(clamp(104px,19cqw,168px) + 14px);font-size:13px}
+#mon{position:absolute;left:12px;top:calc(clamp(104px,19cqw,168px) + 32px);font:700 20px Oswald,sans-serif;color:#9be08a}
+#hp{position:absolute;left:12px;bottom:10px;display:flex;gap:14px;align-items:flex-end;background:#14181c99;border-radius:8px;padding:5px 14px}
+#hp div{min-width:62px}#hp span{font-size:13px;opacity:.85}#hp b{display:block;font:700 30px/1.05 Oswald,sans-serif;font-variant-numeric:tabular-nums}#hp i{display:block;height:4px;border-radius:2px;background:#ffffff30;overflow:hidden}#hp i u{display:block;height:100%;background:var(--ink)}
+#am{position:absolute;right:12px;bottom:10px;text-align:right;background:#14181c99;border-radius:8px;padding:5px 14px}#am b{font:700 32px/1.05 Oswald,sans-serif;font-variant-numeric:tabular-nums}#am span{font:500 19px Oswald,sans-serif;opacity:.8}#am small{display:block;font-size:13px}
+#feed{position:absolute;right:10px;top:10px;display:grid;gap:4px;justify-items:end;font-size:13px}#feed div{background:#14181cc0;border-radius:6px;padding:3px 9px;border:1px solid transparent}#feed div.me{border-color:var(--red)}#feed em{font-style:normal;opacity:.75;margin:0 6px}.ct{color:var(--sky)}.tt{color:var(--sand)}
+#slots{position:absolute;right:10px;bottom:84px;display:flex;flex-direction:column;gap:5px;align-items:flex-end}#slots button{min-height:36px;padding:4px 11px;font-size:13px}
+#hit{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0}#hit svg{width:100%;height:100%;stroke:#fff;stroke-width:2.4}#hit.h svg{stroke:var(--red)}
+#x{position:absolute;left:50%;top:50%;width:0;height:0}#x i{position:absolute;background:#5dffa0;box-shadow:0 0 1px #000}
+#scope{position:absolute;inset:0;background:radial-gradient(circle at center,transparent 0 43cqh,#000 44cqh)}#scope:before,#scope:after{content:"";position:absolute;background:#000}#scope:before{left:0;right:0;top:50%;height:1.5px}#scope:after{top:0;bottom:0;left:50%;width:1.5px}
+#dir{position:absolute;left:50%;top:50%;width:0;height:0}#dir i{position:absolute;left:-46px;top:-150px;width:92px;height:26px;border-top:7px solid var(--red);border-radius:50%;transform-origin:46px 150px;opacity:0}
+#msg{position:absolute;left:50%;top:21%;transform:translateX(-50%);text-align:center;width:max-content;max-width:86cqw;opacity:0;transition:opacity .2s;background:#14181cc8;border-radius:10px;padding:8px 22px}#msg b{display:block;font:700 27px/1.15 Oswald,sans-serif}#msg span{font-size:15px}
+#prog{position:absolute;left:50%;top:62%;transform:translateX(-50%);width:250px;text-align:center;font-weight:700}#prog i{display:block;height:9px;background:#0008;border:1px solid #fff8;border-radius:5px;overflow:hidden;margin-top:4px}#prog u{display:block;height:100%;width:0;background:var(--sky)}
+#tip{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);font-weight:700;background:#14181cb0;border-radius:8px;padding:5px 14px;white-space:nowrap}
+#menuB{position:absolute;left:calc(clamp(104px,19cqw,168px) + 20px);top:10px;display:flex;gap:6px}
+#touch button,#touch .st{position:absolute;pointer-events:auto}
+.st{width:128px;height:128px;border-radius:50%;background:#14181c55;border:2px solid var(--line);left:26px;bottom:78px}.st i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:#f7f1e4b0}
+#touch button.r{border-radius:50%;width:58px;height:58px;padding:0;display:grid;place-items:center;background:#14181c88}#touch button.r svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#touch button.r.on{background:var(--sky)}
+#bF{width:82px!important;height:82px!important;right:104px;bottom:96px;background:#b5341fb8!important}#bF svg{width:40px!important;height:40px!important}#bJ{right:26px;bottom:176px}#bC{right:26px;bottom:104px}#bR{right:200px;bottom:88px}#bZ{right:112px;bottom:192px}#bF2{left:26px;bottom:222px}#bU{left:50%;bottom:66px;transform:translateX(-50%);min-width:170px;background:var(--sky)!important;color:#04161b}
+#hud.touch #hp{padding:3px 12px}#hud.touch #hp b{font-size:24px}#hud.touch #radar{width:108px;height:108px}#hud.touch #menuB{left:126px;flex-direction:column}#hud.touch #msg{left:55%}#hud.touch #place{left:128px;top:106px}#hud.touch #mon{left:128px;top:122px}#hud.touch #am{right:auto;left:186px;bottom:10px;display:flex;gap:10px;align-items:baseline;padding:3px 14px}#hud.touch #am b{font-size:24px}#hud.touch #slots{flex-direction:row;right:10px;bottom:10px}#hud.touch #slots button{min-height:44px}#hud.touch #tip{display:none}#hud.touch #am small{display:none}
+#panel{position:absolute;inset:0;z-index:5;background:#0a0c0e99;display:grid;place-items:center;padding:10px}
+#panel>div{background:var(--pan);border-radius:12px;width:min(760px,100%);max-height:100%;overflow:auto;padding:16px;touch-action:pan-y}
+#panel h2{font-size:26px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.buy{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.buy button{text-align:left;min-height:56px;display:flex;flex-direction:column;justify-content:center;gap:2px}.buy small{font:500 14px Oswald,sans-serif;color:#9be08a}.buy .on small{color:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.row>span{flex:1 0 130px}
+#pb .bd{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 20px;align-items:start}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:4px 8px;text-align:left}td+td,th+th{text-align:right}tr.me{background:#ffffff1c}tr.dead{opacity:.5}
+#start{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;padding:18px max(20px,5cqw) 22px;background:linear-gradient(90deg,#0c0d0eeb,#0c0d0e80 50%,#0000 75%)}
+#start h1{font-size:clamp(48px,min(11cqw,20cqh),104px);font-weight:700}#start p{margin:0;max-width:44ch}
+#start .row{margin:0}#start .row>span{flex:0 0 90px}#go{background:var(--sky);color:#04161b;border:0;font:700 22px Oswald,sans-serif;min-height:56px;padding:0 38px;align-self:flex-start}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:3}
+@container(max-height:430px){#start{gap:7px}#start p{font-size:14px}#start button{min-height:40px;padding:6px 12px}#go{min-height:46px!important;padding:0 30px!important}#msg{top:17%;padding:5px 16px}#msg b{font-size:21px}#score b{font-size:19px}.st{bottom:62px;width:116px;height:116px}#bF2{bottom:186px}#bF{bottom:84px}#bJ{bottom:158px}#bC{bottom:90px}#bZ{bottom:172px}#bR{bottom:74px}}
+@media(prefers-reduced-motion:reduce){#msg{transition:none}}
+</style></head><body>
+<div id="stage"><canvas id="c"></canvas>
+<div id="hud" hidden>
+ <div id="scope" hidden></div><div id="x"><i></i><i></i><i></i><i></i></div><div id="hit"><svg viewBox="0 0 24 24"><path d="M3 3 9 9M21 3 15 9M3 21 9 15M21 21 15 15"/></svg></div><div id="dir"><i></i></div>
+ <canvas id="radar" width="336" height="336"></canvas><div id="place"></div><div id="mon"></div>
+ <div id="menuB"><button id="bBuy">Дүкен</button><button id="bMenu">Мәзір</button></div>
+ <div id="score"><div id="sA"><b>0</b><small>●●●●●</small></div><div id="tm"><b>1:40</b><small id="rd"></small></div><div id="sB"><b>0</b><small>●●●●●</small></div></div>
+ <div id="feed"></div><div id="msg" role="status"><b></b><span></span></div><div id="prog" hidden><span></span><i><u></u></i></div><div id="tip" hidden></div>
+ <div id="hp"><div><span>Жан</span><b id="hpv">100</b><i><u id="hpb"></u></i></div><div><span>Сауыт</span><b id="arv">0</b><i><u id="arb"></u></i></div></div>
+ <div id="am"><b id="amv"></b><span id="amr"></span><small id="amn"></small></div><div id="slots"></div>
+ <div id="touch" hidden><div class="st" id="st"><i></i></div>
+  <button class="r" id="bF" aria-label="Ату"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg></button><button class="r" id="bF2" aria-label="Ату"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg></button>
+  <button class="r" id="bJ" aria-label="Секіру"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button><button class="r" id="bC" aria-label="Еңкею"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
+  <button class="r" id="bR" aria-label="Оқтау"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v5h-5"/></svg></button><button class="r" id="bZ" aria-label="Дүрбі" hidden><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6M10 7v6M7 10h6"/></svg></button><button id="bU" hidden></button></div>
+</div>
+<div id="flash"></div><div id="panel" hidden><div id="pb"></div></div>
+<div id="start"><h1>Құм қала</h1><p>5-ке 5 атыс. Шабуылшылар бомба қояды, қорғаушылар тоқтатады. 7 раунд жеңген команда ұтады.</p>
+ <div class="row" id="oMode"><span>Ойын</span><button data-v="bomb">Бомба</button><button data-v="dm">Еркін атыс</button></div>
+ <div class="row" id="oTeam"><span>Команда</span><button data-v="0">Қорғаушы</button><button data-v="1">Шабуылшы</button></div>
+ <div class="row" id="oDiff"><span>Қарсылас</span><button data-v="0">Жеңіл</button><button data-v="1">Орташа</button><button data-v="2">Қиын</button></div>
+ <button id="go" disabled>Жүктелуде…</button></div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="game.js"></script>
+</body></html>
