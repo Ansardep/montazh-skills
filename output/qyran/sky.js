@@ -13,12 +13,13 @@ export const skyMesh = new T.Mesh(new T.SphereGeometry(1, 48, 32), new T.ShaderM
 export const CLOUDFS = n => `precision highp float;precision highp sampler3D;in vec2 u;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;${ATM}${CL}
 uniform sampler2D dt;uniform mat4 ivp;uniform float nr,fr,fri;
 float dens(vec3 p,float cv,bool hi){float h=(p.y-C0)/(C1-C0);if(h<0.||h>1.||cv<=0.)return 0.;vec3 q=p+vec3(wind.x,0.,wind.y);float top=mix(.22,1.,cv);float pr=smoothstep(0.,.07,h)*smoothstep(top,top*.35,h);
- float b=texture(vol,q.xzy/vec3(6800.,6800.,6800.)).r;float s=clamp((b*1.02-(1.-cv*pr*1.02))/max(cv*pr,.05),0.,1.);if(s<=0.)return 0.;if(hi){float e=texture(vol,q.xzy/1150.+vec3(0.,0.,time*.002)).g,e2=texture(vol,q.xzy/390.).g;e=e*.68+e2*.32;s=clamp((s-(1.-e)*.42*(1.-s*.6))/.78,0.,1.);}return s*(.55+h*.9);}
+ vec3 g=vec3(dot(q,vec3(.36,.48,-.8)),dot(q,vec3(-.8,.6,0.)),dot(q,vec3(.48,.64,.6)));float b=texture(vol,g/6800.).r*.8+texture(vol,g.zxy/2900.).r*.2;float s=clamp((b*1.02-(1.-cv*pr*1.02))/max(cv*pr,.05),0.,1.);if(s<=0.)return 0.;if(hi){float e=texture(vol,g/1150.+vec3(0.,0.,time*.002)).g,e2=texture(vol,g.yzx/433.).g;e=e*.68+e2*.32;s=clamp((s-(1.-e)*.42*(1.-s*.6))/.78,0.,1.);}return s*(.55+h*.9);}
 void main(){float z=texture(dt,u).r;vec4 a=ivp*vec4(u*2.-1.,1.,1.);vec3 d=normalize(a.xyz/a.w-eye);vec4 zz=ivp*vec4(u*2.-1.,z*2.-1.,1.);float mx=z>=1.?1e6:length(zz.xyz/zz.w-eye);if(mx<150.)mx=1e6;
  float t0,t1;if(eye.y<C0){if(d.y<=0.){t0=1e9;t1=0.;}else{t0=(C0-eye.y)/d.y;t1=(C1-eye.y)/d.y;}}else if(eye.y>C1){if(d.y>=0.){t0=1e9;t1=0.;}else{t0=(C1-eye.y)/d.y;t1=(C0-eye.y)/d.y;}}else{t0=0.;t1=abs(d.y)<1e-4?1e6:((d.y>0.?C1:C0)-eye.y)/d.y;}
  t1=min(min(t1,mx),58000.);vec3 col=vec3(0.);float T=1.,ad=0.,aw=0.;
- if(t0<t1){float j=fract(52.9829189*fract(dot(gl_FragCoord.xy+fri*5.588238,vec2(.06711056,.00583715))));float dt=max(42.,t0*.017);float mu=dot(d,sunD);float ph=mix(.75*pow(1.+.36-1.2*mu,-1.5)*.64,.9*pow(1.+.6-1.55*mu,-1.5)*.4,.35)*.62+.30;ph=min(ph,3.);float t=t0+dt*j;
+ if(t0<t1){float j=fract(52.9829189*fract(dot(gl_FragCoord.xy+fri*5.588238,vec2(.06711056,.00583715))));float dt=max(42.,t0*.017);float mu=dot(d,sunD);float ph=mix(.75*pow(1.+.36-1.2*mu,-1.5)*.64,.9*pow(1.+.6-1.55*mu,-1.5)*.4,.35)*.62+.30;ph=min(ph,3.);float t=t0;
   float gr=1.1,Ln=(t1-t0)/dt;for(int k=0;k<7;k++)gr=pow(1.+Ln*(gr-1.),1./${n}.);gr=clamp(gr,1.005,${n > 40 ? 1.085 : 1.16});
+  float gj=pow(gr,j);t+=dt*(gj-1.)/(gr-1.);dt*=gj;
   for(int i=0;i<${n};i++){if(t>t1||T<.02)break;vec3 p=eye+d*t;float cv=covr(p.xz);float s=cv>.01?dens(p,cv,t<26000.):0.;
    if(s>.002){float sg=s*.0135;float l=0.,st=55.;vec3 q=p;for(int k=0;k<${n > 40 ? 5 : 3};k++){q+=sunD*st;l+=dens(q,cv,k<1)*st;st*=1.9;}float h=(p.y-C0)/(C1-C0);
     float be=exp(-l*.0085)*.75+exp(-l*.0021)*.27;float pw=1.-exp(-s*7.)*.55;vec3 am=mix(skyH*.42+skyZ*.15,skyH*.55+skyZ*1.25,smoothstep(0.,.7,h));
