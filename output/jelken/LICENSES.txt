@@ -1,0 +1,8 @@
+Желкен — ойын коды осы репозиторийде жазылған.
+
+three.js r170 — MIT, © three.js authors.
+Кеме, зеңбірек, жер және ағаш модельдері мен текстуралары: Poly Haven (polyhaven.com) — CC0.
+Адам модельдері: Microsoft Rocketbox Avatar Library — MIT, © Microsoft Corporation.
+Дыбыстар: freesound.org — CC0 (621003, 757038, 565794, 675613, 257752, 536777, 589866, 637910, 666549, 583348, 676380, 418356, 483355, 57280, 586831, 675694, 649087, 675103, 274510, 57204, 482798, 326868, 750514, 853285).
+Дауыс: Piper, kk_KZ-issai (ISSAI, Nazarbayev University) — CC BY 4.0.
+Қаріптер: Golos Text, Oswald — SIL OFL 1.1.

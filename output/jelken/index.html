@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="kk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Желкен</title>
+<meta name="claude:search" content="A 3D age of sail naval battle game in Kazakh. Command a frigate, galleon or sloop with a working crew on deck, on a realistic ocean with waves, reflections and foam. Fire cannon broadsides, break masts, set ships on fire, board and capture enemy ships. Squadron battle 3 against 3 with computer captains, everyone for themselves, or free sailing, at dawn, day, sunset or in a storm. Touch controls or mouse and keyboard.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@500;700&family=Oswald:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f6f1e6;--pan:#0d2029f2;--us:#5fe0d2;--sun:#ffcf5c;--red:#ff6a52;--line:#ffffff2e}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#040b0f;color:var(--ink);font:500 15px/1.4 "Golos Text",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;background:linear-gradient(#3d5c78,#d9925a 48%,#12333f 50%,#07181f);container-type:size}
+#stage.rot{transform:translate(-50%,-50%) rotate(90deg)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#h{pointer-events:none;z-index:2}
+h1,h2{font-family:Oswald,"Arial Narrow",sans-serif;line-height:1.05;margin:0}
+button{font:700 15px/1.15 "Golos Text",system-ui,sans-serif;color:var(--ink);background:#0d2029c8;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer;touch-action:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:1px}button.on{background:var(--us);color:#04201e;border-color:var(--us)}button:disabled{opacity:.5}
+[hidden]{display:none!important}
+#hud{position:absolute;inset:0;pointer-events:none;z-index:3;text-shadow:0 1px 3px #000c}#hud button{pointer-events:auto}
+#look{position:absolute;inset:0;pointer-events:auto}
+#score{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:4px;font:700 22px/1.2 Oswald,sans-serif;text-align:center;font-variant-numeric:tabular-nums}#score div{background:#081a22b0;border-radius:6px;padding:3px 14px;min-width:54px}#sA{color:var(--us)}#sB{color:var(--red)}
+#feed{position:absolute;right:12px;top:62px;display:grid;gap:4px;justify-items:end;font-size:13px}#feed div{background:#081a22b0;border-radius:6px;padding:3px 9px}#feed em{font-style:normal;opacity:.75;margin:0 6px}#feed .me{outline:1px solid var(--sun)}.a{color:var(--us)}.b{color:var(--red)}
+#bMenu{position:absolute;right:12px;top:8px}
+#arm{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:14px;align-items:end;background:#081a2299;border-radius:8px;padding:6px 14px;font-size:13px;white-space:nowrap}#arm .m{width:78px}#arm b{font:700 17px/1.1 Oswald,sans-serif;font-variant-numeric:tabular-nums}.bar{display:block;height:6px;border-radius:3px;background:#fff3;overflow:hidden;margin-top:2px}.bar i{display:block;height:100%;background:var(--us)}
+.gun{width:64px;text-align:center}.gun .bar i{background:var(--sun)}
+#msg{position:absolute;left:50%;top:21%;transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .2s;background:#081a22b8;border-radius:10px;padding:6px 22px;width:max-content;max-width:80cqw}#msg b{display:block;font:700 27px/1.15 Oswald,sans-serif}#msg span:empty{display:none}
+#sub{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:#081a22b0;border-radius:8px;padding:4px 14px;opacity:0;transition:opacity .15s;white-space:nowrap}
+#bBoard{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);background:var(--sun);color:#241700;font:700 20px Oswald,sans-serif;padding:0 26px;text-shadow:none}
+#duel{position:absolute;left:50%;top:38%;transform:translateX(-50%);width:min(380px,52cqw);text-align:center}#duel .bar{height:18px;border-radius:9px;background:#8c2c20d9}#duel .bar i{background:var(--us)}
+#touch>*{position:absolute;pointer-events:auto}
+.st{width:128px;height:128px;border-radius:50%;background:#081a2250;border:2px solid var(--line);left:22px;bottom:18px}.st i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#f6f1e6b0}
+#touch button{border-radius:50%;width:60px;height:60px;padding:0;display:grid;place-items:center;background:#081a2290}#touch svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#touch button.dn{background:#ffffff50}#touch button.on{background:var(--us)}
+#tU{left:162px;bottom:84px}#tD{left:162px;bottom:16px}
+#tG{width:92px!important;height:92px!important;right:22px;bottom:18px;background:#b9391fd0!important}#tG svg{width:48px!important;height:48px!important}#tA{right:126px;bottom:14px}#tZ{right:122px;bottom:84px}#tT{right:62px;bottom:120px}#tV{right:12px;bottom:188px;width:48px!important;height:48px!important}
+#tA{font:700 12px "Golos Text",sans-serif}
+#hud.touch #arm{gap:10px;padding:4px 10px;font-size:12px;bottom:6px}#hud.touch #arm .m{width:56px}#hud.touch .gun{width:50px}#hud.touch #arm b{font-size:15px}
+#panel{position:absolute;inset:0;z-index:5;background:#040b0f99;display:grid;place-items:center;padding:10px}#panel>div{background:var(--pan);border-radius:12px;width:min(680px,100%);max-height:100%;overflow:auto;padding:16px 18px;touch-action:pan-y}#panel h2{font-size:28px;margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.row>span{flex:0 0 96px}
+table{width:100%;border-collapse:collapse}td,th{padding:4px 8px;text-align:left}td+td,th+th{text-align:right}tr.me{background:#ffffff1c}.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px;font-size:14px}.keys b{color:var(--sun)}
+#start{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:16px max(20px,4.5cqw) 20px;background:linear-gradient(90deg,#04161fd9,#04161f70 42%,#0000 68%);overflow:auto;touch-action:pan-y}
+#start h1{font-size:clamp(46px,min(12cqw,21cqh),120px);font-weight:700;margin-top:auto}#start p{margin:0;max-width:42ch}#start .row{margin:0}
+#go{background:var(--sun);color:#241700;border:0;font:700 22px Oswald,sans-serif;min-height:54px;padding:0 40px;align-self:flex-start;margin-top:4px}
+@container(max-height:460px){#start h1{font-size:44px}#start p{max-width:none}#start{gap:5px;padding-block:10px}#start p{font-size:14px}#start .row{gap:6px}#start button{min-height:40px;padding:5px 11px;font-size:14px}#start .row>span{flex-basis:82px;font-size:14px}#go{min-height:44px!important;font-size:19px!important;padding:0 32px!important}#msg b{font-size:21px}#score{font-size:18px}#feed{top:58px}#sub{bottom:62px;font-size:14px}#bBoard{bottom:96px}}
+@media(prefers-reduced-motion:reduce){#msg,#sub{transition:none}}
+</style></head><body>
+<div id="stage"><canvas id="c"></canvas><canvas id="h"></canvas>
+<div id="hud" hidden><div id="look"></div>
+ <div id="score"><div id="sA">0</div><div id="tm">10:00</div><div id="sB">0</div></div><div id="feed"></div><button id="bMenu">Мәзір</button>
+ <div id="msg" role="status"><b></b><span></span></div><div id="sub"></div>
+ <div id="duel" hidden><div class="bar"><i id="dB"></i></div></div><button id="bBoard" hidden>Абордаж</button>
+ <div id="arm"><div class="gun">Сол борт<span class="bar"><i id="gL"></i></span></div><div class="m">Корпус<span class="bar"><i id="bH"></i></span></div><div class="m">Желкен<span class="bar"><i id="bS"></i></span></div><div class="m">Адам<span class="bar"><i id="bM"></i></span></div><div><b id="spd">0</b> түйін</div><div><b id="amm">Доп</b></div><div class="gun">Оң борт<span class="bar"><i id="gR"></i></span></div></div>
+ <div id="touch" hidden><div class="st" id="st" aria-label="Руль"><i></i></div>
+  <button id="tU" aria-label="Желкен көтеру"><svg viewBox="0 0 24 24"><path d="M12 3v18M13 4c6 3 7 8 6 12h-6M10 7c-4 3-5 6-5 9h5M4 20h16"/></svg></button>
+  <button id="tD" aria-label="Желкен жинау"><svg viewBox="0 0 24 24"><path d="M12 3v18M5 7h14M5 7c0 3 14 3 14 0M4 20h16M9 13l3 3 3-3"/></svg></button>
+  <button id="tG" aria-label="Ату"><svg viewBox="0 0 24 24"><path d="M3 13l13-6 2 4-13 6zM18 8l3-1M19 11l3 1M17 5l1-3"/><circle cx="9" cy="18" r="3"/></svg></button>
+  <button id="tA" aria-label="Оқ түрі">Доп</button>
+  <button id="tZ" aria-label="Дүрбі"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg></button>
+  <button id="tT" aria-label="Нысанаға қарау"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button id="tV" aria-label="Камера"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button></div>
+</div>
+<div id="panel" hidden><div id="pb"></div></div>
+<div id="start"><h1>Желкен</h1><p>Желкенді кемелердің теңіз шайқасы. Басқа кемелерді компьютер капитандар басқарады.</p>
+ <div class="row" id="oMode"><span>Ойын</span><button data-v="team">Эскадра 3×3</button><button data-v="ffa">Бәріне қарсы</button><button data-v="free">Еркін жүзу</button></div>
+ <div class="row" id="oShip"><span>Кеме</span><button data-v="slp">Шлюп</button><button data-v="gal">Галеон</button><button data-v="pin">Фрегат</button></div>
+ <div class="row" id="oTod"><span>Уақыт</span><button data-v="0">Таң</button><button data-v="1">Күндіз</button><button data-v="2">Кеш</button><button data-v="3">Дауыл</button></div>
+ <div class="row" id="oDiff"><span>Қарсылас</span><button data-v="0">Жеңіл</button><button data-v="1">Орташа</button><button data-v="2">Қиын</button></div>
+ <button id="go" disabled>Жүктелуде…</button></div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="module" src="game.js"></script>
+</body></html>
