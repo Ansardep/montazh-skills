@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="kk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Қыран</title>
+<meta name="claude:search" content="A 3D jet fighter dogfight game in Kazakh, in the style of arcade air combat games. Fly a Su-30 or F-16 over the real terrain of Almaty and the Tian Shan mountains with volumetric clouds, at dawn, noon or sunset. Team battle 4 against 4 with computer pilots, everyone for themselves, or free flight. Cannon, homing missiles, flares, afterburner, cockpit view and Kazakh radio voices. Touch controls or mouse and keyboard.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@500;700&family=Oswald:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f3f7fa;--pan:#0d1820f2;--sky:#7fd4ff;--sun:#ffd23c;--red:#ff5a43;--line:#ffffff2e}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#05090c;color:var(--ink);font:500 15px/1.4 "Golos Text",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;background:linear-gradient(#24507c,#c9a27c);container-type:size}
+#stage.rot{transform:translate(-50%,-50%) rotate(90deg)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#h{pointer-events:none;z-index:2}
+h1,h2{font-family:Oswald,"Arial Narrow",sans-serif;line-height:1.05;margin:0}
+button{font:700 15px/1.15 "Golos Text",system-ui,sans-serif;color:var(--ink);background:#0d1820c8;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer;touch-action:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:1px}button.on{background:var(--sky);color:#04161f;border-color:var(--sky)}button:disabled{opacity:.5}
+[hidden]{display:none!important}
+#hud{position:absolute;inset:0;pointer-events:none;z-index:3;text-shadow:0 1px 3px #000c}#hud button{pointer-events:auto}
+#score{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:4px;font:700 22px/1.2 Oswald,sans-serif;text-align:center;font-variant-numeric:tabular-nums}#score div{background:#0a1218b0;border-radius:6px;padding:3px 14px;min-width:54px}#sA{color:var(--sky)}#sB{color:var(--red)}
+#feed{position:absolute;right:12px;top:62px;display:grid;gap:4px;justify-items:end;font-size:13px}#feed div{background:#0a1218b0;border-radius:6px;padding:3px 9px}#feed em{font-style:normal;opacity:.75;margin:0 6px}#feed .me{outline:1px solid var(--sun)}.a{color:var(--sky)}.b{color:var(--red)}
+#bMenu{position:absolute;right:12px;top:8px}
+#arm{position:absolute;left:14px;bottom:12px;display:flex;gap:16px;background:#0a121899;border-radius:8px;padding:6px 14px;font-size:13px}#arm b{display:block;font:700 26px/1.1 Oswald,sans-serif;font-variant-numeric:tabular-nums}#hpb{display:block;width:92px;height:5px;border-radius:3px;background:#fff3;overflow:hidden}#hpb i{display:block;height:100%;background:var(--sky)}
+#msg{position:absolute;left:50%;top:24%;transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .2s;background:#0a1218b8;border-radius:10px;padding:6px 22px;width:max-content;max-width:80cqw}#msg b{display:block;font:700 27px/1.15 Oswald,sans-serif}#msg span:empty{display:none}
+#sub{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#0a1218b0;border-radius:8px;padding:4px 14px;opacity:0;transition:opacity .15s;white-space:nowrap}
+#touch>*{position:absolute;pointer-events:auto}
+.st{width:134px;height:134px;border-radius:50%;background:#0a121850;border:2px solid var(--line);left:26px;bottom:74px}.st i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:#f3f7fab0}
+#touch button{border-radius:50%;width:62px;height:62px;padding:0;display:grid;place-items:center;background:#0a121890}#touch svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#touch button.dn{background:#ffffff50}
+#tG{width:88px!important;height:88px!important;right:96px;bottom:84px;background:#c23f28c0!important}#tG svg{width:44px!important;height:44px!important}#tM{right:22px;bottom:150px}#tF{right:22px;bottom:78px}#tT{right:112px;bottom:184px}#tV{right:190px;bottom:14px}#tQ{right:118px;bottom:14px}#tB{right:200px;bottom:84px}
+#thr{width:46px;height:170px;left:184px;bottom:66px;border-radius:10px;background:#0a121870;border:1px solid var(--line);overflow:hidden}#thr i{position:absolute;left:0;right:0;bottom:0;background:#7fd4ff90}#thr:before{content:"";position:absolute;left:0;right:0;top:0;height:22%;background:#ff9a3c50}
+#hud.touch #arm{left:14px;bottom:10px;padding:3px 12px}#hud.touch #arm b{font-size:21px}
+#panel{position:absolute;inset:0;z-index:5;background:#05090c99;display:grid;place-items:center;padding:10px}#panel>div{background:var(--pan);border-radius:12px;width:min(680px,100%);max-height:100%;overflow:auto;padding:16px 18px;touch-action:pan-y}#panel h2{font-size:28px;margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.row>span{flex:0 0 96px}
+table{width:100%;border-collapse:collapse}td,th{padding:4px 8px;text-align:left}td+td,th+th{text-align:right}tr.me{background:#ffffff1c}.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px;font-size:14px}.keys b{color:var(--sun)}
+#start{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:16px max(20px,4.5cqw) 20px;background:linear-gradient(90deg,#06121bd9,#06121b70 42%,#0000 68%);overflow:auto;touch-action:pan-y}
+#start h1{font-size:clamp(46px,min(12cqw,21cqh),120px);font-weight:700;margin-top:auto}#start p{margin:0;max-width:40ch}#start .row{margin:0}
+#go{background:var(--sun);color:#1c1500;border:0;font:700 22px Oswald,sans-serif;min-height:54px;padding:0 40px;align-self:flex-start;margin-top:4px}
+@container(max-height:460px){#start h1{font-size:44px}#start p{max-width:none}#start{gap:5px;padding-block:10px}#start p{font-size:14px}#start .row{gap:6px}#start button{min-height:40px;padding:5px 11px;font-size:14px}#start .row>span{flex-basis:82px;font-size:14px}#go{min-height:44px!important;font-size:19px!important;padding:0 32px!important}#msg b{font-size:21px}#score{font-size:18px}.st{bottom:58px;width:124px;height:124px}#thr{height:140px;bottom:58px;left:168px}#tG{bottom:76px}#tM{bottom:140px}#tF{bottom:70px}#tT{bottom:172px}#tB{bottom:76px}#feed{top:58px}}
+@media(prefers-reduced-motion:reduce){#msg,#sub{transition:none}}
+</style></head><body>
+<div id="stage"><canvas id="c"></canvas><canvas id="h"></canvas>
+<div id="hud" hidden>
+ <div id="score"><div id="sA">0</div><div id="tm">8:00</div><div id="sB">0</div></div><div id="feed"></div><button id="bMenu">Мәзір</button>
+ <div id="msg" role="status"><b></b><span></span></div><div id="sub"></div>
+ <div id="arm"><div>Ұшақ<b id="hpv">100</b><span id="hpb"><i></i></span></div><div>Зымыран<b id="msv">6</b></div><div>Тұзақ<b id="flv">8</b></div></div>
+ <div id="touch" hidden><div class="st" id="st"><i></i></div><div id="thr" aria-label="Қуат"><i></i></div>
+  <button id="tG" aria-label="Зеңбірек"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg></button>
+  <button id="tM" aria-label="Зымыран"><svg viewBox="0 0 24 24"><path d="M12 2c3 3 3 6 3 11H9c0-5 0-8 3-11zM9 11l-4 4v3l4-2M15 11l4 4v3l-4-2M10 17l2 5 2-5"/></svg></button>
+  <button id="tF" aria-label="Тұзақ"><svg viewBox="0 0 24 24"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M18 6l-3 3M6 18l3-3M18 18l-3-3"/></svg></button>
+  <button id="tT" aria-label="Нысанаға қарау"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button id="tQ" aria-label="Келесі нысана"><svg viewBox="0 0 24 24"><path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4M10 9l4 3-4 3"/></svg></button>
+  <button id="tV" aria-label="Камера"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
+  <button id="tB" aria-label="Тежегіш"><svg viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button></div>
+</div>
+<div id="panel" hidden><div id="pb"></div></div>
+<div id="start"><h1>Қыран</h1><p>Алматы мен Іле Алатауының үстіндегі әуе шайқасы. Басқа ұшқыштарды компьютер басқарады.</p>
+ <div class="row" id="oMode"><span>Ойын</span><button data-v="team">Команда 4×4</button><button data-v="ffa">Бәріне қарсы</button><button data-v="free">Еркін ұшу</button></div>
+ <div class="row" id="oJet"><span>Ұшақ</span><button data-v="su">Су-30</button><button data-v="f16">F-16</button></div>
+ <div class="row" id="oTod"><span>Уақыт</span><button data-v="0">Таң</button><button data-v="1">Түс</button><button data-v="2">Кеш</button></div>
+ <div class="row" id="oDiff"><span>Қарсылас</span><button data-v="0">Жеңіл</button><button data-v="1">Орташа</button><button data-v="2">Қиын</button></div>
+ <div class="row" id="oCtl"><span>Басқару</span><button data-v="easy">Жеңіл</button><button data-v="real">Нағыз ұшқыш</button></div>
+ <button id="go" disabled>Жүктелуде…</button></div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="module" src="game.js"></script>
+</body></html>

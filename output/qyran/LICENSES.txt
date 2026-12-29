@@ -1,0 +1,9 @@
+Қыран — қолданылған материалдар
+- three.js r170 — MIT, © three.js authors
+- Биіктік картасы: Terrain Tiles (Mapzen / AWS Open Data), негізі SRTM және басқа ашық деректер
+- Спутник суреті: Sentinel-2 cloudless, https://s2maps.eu, EOX IT Services GmbH (Contains modified Copernicus Sentinel data) — CC BY-NC-SA 4.0
+- Жер текстуралары: Poly Haven — CC0
+- Дыбыстар: freesound.org, CC0 жазбалар
+- Радио дауысы: Piper, kk_KZ-issai (ISSAI KazakhTTS) — CC BY 4.0, синтезделген дауыс
+- Қаріптер: Oswald, Golos Text — SIL OFL
+Ұшақ пішіндері, бояуы, бұлт, код осы ойын үшін жасалған.
