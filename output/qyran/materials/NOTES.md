@@ -1,10 +1,13 @@
 # QYRAN: THE LAST GUARDIAN - production notes
 
-45 s, 9:16, Japanese dark fantasy anime. Finished: scenes 1-3 (18 s). Next: scene 4.
-Paused: Canva monthly AI limit reached; resets 1 January (UTC). The user chose to wait and keep the same model.
+45 s, 9:16, Japanese dark fantasy anime. Finished: scenes 1-3 (18 s). Scene 4 generated 1 January 2027, WAITING FOR THE USER'S REVIEW.
 Work one scene at a time; wait for the user's instruction before the next scene.
 
-## Scene 4: how to continue
+## Scene 4: result
+- Canva video id VAHfbOOWNik, raw `kadr-04-raw.mp4`, finished with `fix04.py` (frames 14-157, glow from the first frame, push-in, grade).
+- Known gaps: Zhetyrnak does not step back; Qyran's left wing stays mostly out of frame; chest feathers are still partly brown.
+
+## Scene 4: recipe
 - Tool: Canva create-video, production guide `generic`, engine `h3max`, 9:16, 6 s, 768p, audio mode none, no music.
 - Do not name a preset style; the look is described in words and comes from the references.
 - One shot, 0-6000 ms, action text at most 600 characters. Action, camera and rules: `../kadr-04-prompt.txt`.
