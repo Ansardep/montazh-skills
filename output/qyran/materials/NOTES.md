@@ -1,6 +1,6 @@
 # QYRAN: THE LAST GUARDIAN - production notes
 
-45 s, 9:16, Japanese dark fantasy anime. Finished: scenes 1-3 (18 s). Scene 4 generated 1 January 2027, WAITING FOR THE USER'S REVIEW.
+45 s, 9:16, Japanese dark fantasy anime. Finished and approved: scenes 1-4 (24 s). Scene 5 generated 1 January 2027, WAITING FOR THE USER'S REVIEW. Do not start scene 6 before approval.
 Work one scene at a time; wait for the user's instruction before the next scene.
 
 ## Scene 4: result
@@ -31,6 +31,8 @@ Work one scene at a time; wait for the user's instruction before the next scene.
 - Scene 1 and 3 have no sound; scene 2 has quiet generated ambience. Even out at the audio stage.
 - `anim01.py` made scene 1; `fix03.py` added scene 3's push-in and darker grade.
 
-## Scene 5: concept approved, generation NOT approved
-- Prompt: `../kadr-05-prompt.txt`. Make nothing for it, stills included, until the user has reviewed and approved scene 4.
-- Approved: giant Qyran, 0-2/2-4/4-6 timing, low-angle pull-back camera beside the bed. Majestic, not monstrous.
+## Scene 5: result
+- User approved scene 4 and ordered one version of scene 5. Prompt: `../kadr-05-prompt.txt`.
+- Stills: MAHfbH3AFNs start frame, just before landing (`../kadr-05-start.png`); MAHfbFaOhm0 standing eagle, used as detail reference; MAHfbPRKx24 first attempt, not used.
+- Canva video id VAHfbWMh6-Q, raw `kadr-05-raw.mp4`, finished with `fix05.py` (frames 0-143, stray table at the right edge removed, full width kept).
+- Known gaps: the longest feather tips touch the frame edges; Zhetyrnak's neckline is slightly open; she leaves the doorway completely by the last frame, so scene 6 must bring her back or start from that.

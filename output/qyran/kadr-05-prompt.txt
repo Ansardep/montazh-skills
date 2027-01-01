@@ -1,7 +1,7 @@
 SCENE 5 - THE GUARDIAN. IMAGE TO VIDEO. Exactly 6 seconds, vertical 9:16.
 STATUS: CONCEPT APPROVED by the user on 25 December 2026 (giant Qyran, timing, camera).
-DO NOT GENERATE any image or video until the user has approved Scene 4.
-Start frame: to be chosen from the approved Scene 4.
+Scene 4 approved on 1 January 2027; one version generated the same day.
+Start frame: kadr-05-start.png.
 
 One continuous shot. 2D Japanese dark fantasy anime, clean dark ink linework, flat cel shading, painterly background. The same dark Kazakh bedroom as scenes 1-4.
 
